@@ -23,17 +23,18 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./styles.css": "./src/styles.css"
   },
+  "sideEffects": ["src/styles.css"],
   "files": ["dist", "src/styles.css"],
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean --external react --external react-dom --external @zineddinebk/grid-core --external @tanstack/react-virtual",
     "dev": "tsup src/index.ts --format esm --dts --watch --external react --external react-dom --external @zineddinebk/grid-core --external @tanstack/react-virtual",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
     "lint": "eslint src"
   },
   "dependencies": {

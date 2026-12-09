@@ -45,7 +45,9 @@ test.describe('OSDG Demo Grid', () => {
   test('filters via column filter bar', async ({ page }) => {
     const deptFilter = page.getByLabel(/filter department/i);
     await deptFilter.fill('Engineering');
-    await expect(page.locator('.osdg-row')).toHaveCount(await page.locator('.osdg-row').count());
-    await expect(page.getByRole('grid')).toBeVisible();
+    const paginationSummary = page.locator('.osdg-pagination');
+    await expect(paginationSummary).toContainText(/of 83[34]/);
+    const firstRowText = await page.locator('.osdg-row').first().innerText();
+    expect(firstRowText).toContain('Engineering');
   });
 });

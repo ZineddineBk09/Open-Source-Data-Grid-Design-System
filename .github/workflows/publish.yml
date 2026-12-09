@@ -28,9 +28,12 @@ jobs:
           cache: pnpm
           registry-url: https://registry.npmjs.org
 
-      - run: pnpm install
+      - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm lint
       - run: pnpm test
+      - run: pnpm publint
 
       - name: Create release PR or publish
         uses: changesets/action@v1
@@ -43,3 +46,4 @@ jobs:
           # Use a PAT if repo blocks Actions from opening PRs (see DEPLOY.md)
           GITHUB_TOKEN: ${{ secrets.CHANGESET_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: true

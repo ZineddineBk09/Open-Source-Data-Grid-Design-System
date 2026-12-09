@@ -23,17 +23,18 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./styles.css": "./src/styles.css"
   },
+  "sideEffects": ["src/styles.css"],
   "files": ["dist", "src/styles.css"],
   "scripts": {
     "build": "vite build",
     "dev": "vite build --watch",
     "test": "vitest run",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "vue-tsc --noEmit && vue-tsc -p tsconfig.test.json --noEmit",
     "lint": "eslint src"
   },
   "dependencies": {

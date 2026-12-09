@@ -195,4 +195,36 @@ describe('DataGrid', () => {
     expect(onError).toHaveBeenCalled();
     consoleSpy.mockRestore();
   });
+
+  it('supports header sorting, column filter bar, pagination, and row selection', () => {
+    const data = generateEmployees(25);
+    const onRowSelectionChange = vi.fn();
+    const { container } = render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns}
+        getRowId={(r) => r.id}
+        enableRowSelection
+        showColumnFilters
+        initialState={{ pagination: { pageIndex: 0, pageSize: 10 } }}
+        height={400}
+        onRowSelectionChange={onRowSelectionChange}
+      />,
+    );
+
+    const nameHeader = screen.getByRole('columnheader', { name: /name/i });
+    fireEvent.click(nameHeader);
+    expect(nameHeader).toHaveAttribute('aria-sort', 'ascending');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+
+    const firstRowCheckbox = container.querySelector('.osdg-row .osdg-checkbox') as HTMLInputElement;
+    fireEvent.click(firstRowCheckbox);
+    expect(onRowSelectionChange).toHaveBeenCalled();
+
+    const deptInput = screen.getByLabelText('Filter Department');
+    fireEvent.change(deptInput, { target: { value: 'Engineering' } });
+    expect(screen.getByText('Page 1 of 1')).toBeInTheDocument();
+  });
 });

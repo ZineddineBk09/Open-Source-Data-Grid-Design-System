@@ -1,11 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { applyFilters } from '../pipeline/filter';
+import { applyFilters, matchesFilter } from '../pipeline/filter';
 import { applySorting } from '../pipeline/sort';
 import { applyGrouping } from '../pipeline/group';
-import { applyPagination } from '../pipeline/paginate';
+import { applyPagination, toggleSelectionRange } from '../pipeline/paginate';
+import { flattenTreeData } from '../pipeline/tree';
 import { getVirtualRange, getVirtualItems } from '../virtual';
 import { exportToCsv } from '../export/csv';
-import { createGridStore, processGridData } from '../index';
+import { createEditHistory, pushEdit, undoEdit, redoEdit } from '../history/editHistory';
+import { getKeyboardCommand, moveFocus } from '../keyboard';
+import { compareValues } from '../utils';
+import {
+  createGridStore,
+  processGridData,
+  getOrderedColumns,
+  getSelectedRows,
+} from '../index';
 import type { ColumnDef } from '../types';
 
 interface Employee {
@@ -252,5 +261,122 @@ describe('createGridStore', () => {
     expect(store.getState().pageCount).toBe(5);
     expect(store.getState().manualSorting).toBe(true);
     expect(store.getState().enableRowSelection).toBe(true);
+  });
+});
+
+describe('editHistory', () => {
+  it('supports push, maxSize bound, undo, redo, and clears future on new edit', () => {
+    let h = createEditHistory();
+    h = pushEdit(h, { rowId: '1', columnId: 'name', previousValue: 'A', nextValue: 'B' }, 2);
+    h = pushEdit(h, { rowId: '1', columnId: 'name', previousValue: 'B', nextValue: 'C' }, 2);
+    h = pushEdit(h, { rowId: '1', columnId: 'name', previousValue: 'C', nextValue: 'D' }, 2);
+    expect(h.past).toHaveLength(2);
+    expect(h.past[0].nextValue).toBe('C');
+
+    const undone = undoEdit(h);
+    expect(undone.action?.previousValue).toBe('C');
+    expect(undone.history.future).toHaveLength(1);
+
+    const redone = redoEdit(undone.history);
+    expect(redone.action?.nextValue).toBe('D');
+
+    const branched = pushEdit(undone.history, {
+      rowId: '1',
+      columnId: 'name',
+      previousValue: 'C',
+      nextValue: 'Z',
+    });
+    expect(branched.future).toHaveLength(0);
+  });
+});
+
+describe('keyboard helpers', () => {
+  it('maps keyboard shortcuts to commands', () => {
+    expect(getKeyboardCommand('a', true, false)).toBe('selectAll');
+    expect(getKeyboardCommand('Enter', false, true)).toBe('commitEdit');
+    expect(getKeyboardCommand('Enter', false, false)).toBe('editCell');
+    expect(getKeyboardCommand(' ', false, false)).toBe('selectRow');
+    expect(getKeyboardCommand('Escape', false, false)).toBe('cancelEdit');
+    expect(getKeyboardCommand('PageDown', false, false)).toBe('pageDown');
+  });
+
+  it('clamps focus movement within grid bounds', () => {
+    expect(moveFocus({ rowIndex: 0, columnIndex: 0 }, 'moveUp', 5, 4)).toEqual({
+      rowIndex: 0,
+      columnIndex: 0,
+    });
+    expect(moveFocus({ rowIndex: 1, columnIndex: 2 }, 'pageDown', 5, 4)).toEqual({
+      rowIndex: 4,
+      columnIndex: 2,
+    });
+    expect(moveFocus({ rowIndex: 4, columnIndex: 3 }, 'moveRight', 5, 4)).toEqual({
+      rowIndex: 4,
+      columnIndex: 3,
+    });
+  });
+});
+
+describe('tree data, selectors, filters, and comparators', () => {
+  it('flattens tree data and respects collapsed branches', () => {
+    interface Node {
+      id: string;
+      children?: Node[];
+    }
+    const tree: Node[] = [
+      { id: 'root', children: [{ id: 'child1', children: [{ id: 'grand1' }] }, { id: 'child2' }] },
+    ];
+    const expanded = flattenTreeData(tree, {
+      getSubRows: (n) => n.children,
+      getRowId: (n) => n.id,
+      expandedRows: {},
+    });
+    expect(expanded.map((r) => [r.id, r.depth])).toEqual([
+      ['root', 0],
+      ['child1', 1],
+      ['grand1', 2],
+      ['child2', 1],
+    ]);
+
+    const collapsed = flattenTreeData(tree, {
+      getSubRows: (n) => n.children,
+      getRowId: (n) => n.id,
+      expandedRows: { child1: false },
+    });
+    expect(collapsed.map((r) => r.id)).toEqual(['root', 'child1', 'child2']);
+  });
+
+  it('orders left, center, and right pinned columns and resolves selected rows', () => {
+    const store = createGridStore({
+      data,
+      columns: [
+        { ...columns[0], pin: 'left' },
+        columns[1],
+        { ...columns[2], pin: 'right' },
+        columns[3],
+      ],
+      getRowId: (r) => r.id,
+    });
+    store.getState().toggleRowSelection('1');
+    store.getState().toggleRowSelection('3');
+
+    const ordered = getOrderedColumns(store.getState());
+    expect(ordered.all.map((c) => c.id)).toEqual(['name', 'department', 'status', 'salary']);
+    expect(getSelectedRows(store.getState()).map((r) => r.id)).toEqual(['1', '3']);
+  });
+
+  it('evaluates matchesFilter operators, compareValues, and toggleSelectionRange', () => {
+    expect(matchesFilter('Active', 'equals', 'active')).toBe(true);
+    expect(matchesFilter(10, 'gte', 10)).toBe(true);
+    expect(matchesFilter(10, 'lte', 10)).toBe(true);
+    expect(matchesFilter('Sales', 'in', ['Engineering', 'Sales'])).toBe(true);
+    expect(matchesFilter('HR', 'in', 'Engineering,Sales')).toBe(false);
+
+    expect(compareValues(null, 'a')).toBe(-1);
+    expect(compareValues('a', null)).toBe(1);
+    expect(compareValues(new Date('2024-01-01'), new Date('2024-02-01'))).toBeLessThan(0);
+
+    const range = toggleSelectionRange({}, ['a', 'b', 'c', 'd'], 'c', 'a');
+    expect(range).toEqual({ a: true, b: true, c: true });
+    expect(toggleSelectionRange({ a: true }, ['a', 'b'], 'a', 'missing')).toEqual({ a: true });
   });
 });
