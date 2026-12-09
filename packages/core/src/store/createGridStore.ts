@@ -60,6 +60,9 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     expandedGroups: options.initialState?.expandedGroups ?? {},
     expandedTreeRows: options.initialState?.expandedTreeRows ?? {},
     editingCell: options.initialState?.editingCell ?? null,
+    pendingEdits: options.initialState?.pendingEdits ?? {},
+    editErrors: options.initialState?.editErrors ?? {},
+    batchEditMode: options.batchEditMode ?? false,
     focusedCell: options.initialState?.focusedCell ?? null,
     lastSelectedRowId: options.initialState?.lastSelectedRowId ?? null,
     density: options.initialState?.density ?? options.density ?? 'default',
@@ -168,6 +171,9 @@ export function createGridStore<T>(options: GridOptions<T>) {
       }
       if ('onExport' in nextOptions && nextOptions.onExport !== current.onExport) {
         patch.onExport = nextOptions.onExport;
+      }
+      if (nextOptions.batchEditMode !== undefined && nextOptions.batchEditMode !== current.batchEditMode) {
+        patch.batchEditMode = nextOptions.batchEditMode;
       }
       if (nextOptions.enableTreeData !== undefined && nextOptions.enableTreeData !== current.enableTreeData) {
         patch.enableTreeData = nextOptions.enableTreeData;
@@ -422,12 +428,79 @@ export function createGridStore<T>(options: GridOptions<T>) {
 
     commitCellEdit: (rowId, columnId, nextValue, previousValue) => {
       const s = get();
+      const errKey = `${rowId}::${columnId}`;
+      const nextErrors = { ...s.editErrors };
+      delete nextErrors[errKey];
+
+      if (s.batchEditMode) {
+        const rowEdits = { ...(s.pendingEdits[rowId] ?? {}), [columnId]: nextValue };
+        const nextPending = { ...s.pendingEdits, [rowId]: rowEdits };
+        const nextHistory =
+          previousValue !== undefined
+            ? pushEdit(s.editHistory, { rowId, columnId, previousValue, nextValue })
+            : s.editHistory;
+        set({
+          pendingEdits: nextPending,
+          editErrors: nextErrors,
+          editHistory: nextHistory,
+          editingCell: null,
+        });
+        return;
+      }
+
       const nextHistory =
         previousValue !== undefined
           ? pushEdit(s.editHistory, { rowId, columnId, previousValue, nextValue })
           : s.editHistory;
-      set({ editHistory: nextHistory, editingCell: null });
+      set({ editHistory: nextHistory, editErrors: nextErrors, editingCell: null });
     },
+
+    stageCellEdit: (rowId, columnId, nextValue, previousValue) => {
+      const s = get();
+      const errKey = `${rowId}::${columnId}`;
+      const nextErrors = { ...s.editErrors };
+      delete nextErrors[errKey];
+      const rowEdits = { ...(s.pendingEdits[rowId] ?? {}), [columnId]: nextValue };
+      const nextHistory =
+        previousValue !== undefined
+          ? pushEdit(s.editHistory, { rowId, columnId, previousValue, nextValue })
+          : s.editHistory;
+      set({
+        pendingEdits: { ...s.pendingEdits, [rowId]: rowEdits },
+        editErrors: nextErrors,
+        editHistory: nextHistory,
+        editingCell: null,
+      });
+    },
+
+    setCellError: (rowId, columnId, error) => {
+      const key = `${rowId}::${columnId}`;
+      const next = { ...get().editErrors };
+      if (error) {
+        next[key] = error;
+      } else {
+        delete next[key];
+      }
+      set({ editErrors: next });
+    },
+
+    commitAllEdits: () => {
+      const s = get();
+      const actions: EditAction[] = [];
+      for (const [rowId, cols] of Object.entries(s.pendingEdits)) {
+        for (const [columnId, nextValue] of Object.entries(cols)) {
+          actions.push({ rowId, columnId, previousValue: undefined, nextValue });
+        }
+      }
+      set({ pendingEdits: {}, editErrors: {} });
+      return actions;
+    },
+
+    discardAllEdits: () => {
+      set({ pendingEdits: {}, editErrors: {}, editingCell: null });
+    },
+
+    getPendingChanges: () => get().pendingEdits,
 
     setFocusedCell: (focusedCell) => set({ focusedCell }),
 

@@ -497,4 +497,26 @@ describe('tree data, selectors, filters, and comparators', () => {
       'status',
     ]);
   });
+
+  it('supports batchEditMode staging, commitAllEdits, and discardAllEdits', () => {
+    const store = createGridStore({
+      data,
+      columns,
+      getRowId: (r) => r.id,
+      batchEditMode: true,
+    });
+
+    store.getState().commitCellEdit('1', 'name', 'Alice Updated', 'Alice');
+    expect(store.getState().getPendingChanges()).toEqual({ '1': { name: 'Alice Updated' } });
+
+    const committed = store.getState().commitAllEdits();
+    expect(committed).toEqual([
+      { rowId: '1', columnId: 'name', previousValue: undefined, nextValue: 'Alice Updated' },
+    ]);
+    expect(store.getState().getPendingChanges()).toEqual({});
+
+    store.getState().stageCellEdit('2', 'salary', 95000, 80000);
+    store.getState().discardAllEdits();
+    expect(store.getState().getPendingChanges()).toEqual({});
+  });
 });

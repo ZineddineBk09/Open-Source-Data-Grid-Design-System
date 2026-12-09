@@ -9,6 +9,7 @@ const OPERATORS: { value: FilterOperator; label: string }[] = [
   { value: 'lt', label: 'Less than' },
   { value: 'gte', label: '≥' },
   { value: 'lte', label: '≤' },
+  { value: 'in', label: 'In list' },
 ];
 
 const props = defineProps<{
@@ -47,11 +48,46 @@ const filterable = computed(() => props.columns.filter((c) => c.enableFiltering 
       >
         <option v-for="op in OPERATORS" :key="op.value" :value="op.value">{{ op.label }}</option>
       </select>
-      <input
+      <select
+        v-if="column.filterOptions && column.filterOptions.length > 0"
         class="osdg-input osdg-filter-value"
-        type="text"
+        :value="String(snap.columnFilters.find((f) => f.id === column.id)?.value ?? '')"
+        :aria-label="`Filter ${column.header}`"
+        @change="
+          store.getState().setColumnFilter(
+            column.id,
+            (snap.columnFilters.find((f) => f.id === column.id)?.operator ?? 'equals') as FilterOperator,
+            ($event.target as HTMLSelectElement).value,
+          )
+        "
+      >
+        <option value="">All</option>
+        <option v-for="opt in column.filterOptions" :key="opt" :value="opt">{{ opt }}</option>
+      </select>
+      <select
+        v-else-if="column.dataType === 'boolean'"
+        class="osdg-input osdg-filter-value"
+        :value="String(snap.columnFilters.find((f) => f.id === column.id)?.value ?? '')"
+        :aria-label="`Filter ${column.header}`"
+        @change="
+          store.getState().setColumnFilter(
+            column.id,
+            'equals',
+            ($event.target as HTMLSelectElement).value,
+          )
+        "
+      >
+        <option value="">All</option>
+        <option value="true">True</option>
+        <option value="false">False</option>
+      </select>
+      <input
+        v-else
+        class="osdg-input osdg-filter-value"
+        :type="column.dataType === 'number' ? 'number' : column.dataType === 'date' ? 'date' : 'text'"
         :value="String(snap.columnFilters.find((f) => f.id === column.id)?.value ?? '')"
         :placeholder="`Filter ${column.header}...`"
+        :aria-label="`Filter ${column.header}`"
         @input="
           store.getState().setColumnFilter(
             column.id,

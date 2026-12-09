@@ -19,6 +19,7 @@ import {
   type GridTheme,
   type RowModel,
   type ColumnDef,
+  type EditAction,
 } from '@zineddinebk/grid-core';
 import { useDataGrid } from '../composables/useDataGrid';
 import { useColumnResize } from '../composables/useColumnResize';
@@ -58,6 +59,7 @@ const props = withDefaults(defineProps<DataGridProps<T>>(), {
 
 const emit = defineEmits<{
   cellEdit: [rowId: string, columnId: string, value: unknown];
+  batchCommit: [edits: EditAction[]];
   rowSelectionChange: [selection: Record<string, boolean>];
   retry: [];
 }>();
@@ -85,6 +87,7 @@ const gridOptions = computed(() => ({
   enableGlobalFilter: props.enableGlobalFilter,
   enableExport: props.enableExport,
   onExport: props.onExport,
+  batchEditMode: props.batchEditMode,
   manualPagination: props.manualPagination,
   manualSorting: props.manualSorting,
   manualFiltering: props.manualFiltering,
@@ -134,6 +137,12 @@ const pinOffsets = computed(() => {
 
 const canUndo = computed(() => state.value.editHistory.past.length > 0);
 const canRedo = computed(() => state.value.editHistory.future.length > 0);
+const pendingCount = computed(() =>
+  Object.values(state.value.pendingEdits).reduce(
+    (sum, cols) => sum + Object.keys(cols).length,
+    0,
+  ),
+);
 
 const tableWidth = computed(() => {
   let total = props.enableRowSelection ? 48 : 0;
@@ -220,9 +229,19 @@ function commitEdit(rowId: string, columnId: string) {
   if (row && col) {
     prev = getCellValue(row as T, col);
     nextValue = coerceCellValue(editValue.value, col, row as T, prev);
+    if (col.validate) {
+      const validationError = col.validate(nextValue, row as T);
+      if (validationError) {
+        store.getState().setCellError(rowId, columnId, validationError);
+        store.getState().setEditingCell(null);
+        return;
+      }
+    }
   }
   store.getState().commitCellEdit(rowId, columnId, nextValue, prev);
-  emit('cellEdit', rowId, columnId, nextValue);
+  if (!state.value.batchEditMode) {
+    emit('cellEdit', rowId, columnId, nextValue);
+  }
 }
 
 function handleUndo() {
@@ -356,6 +375,22 @@ function reorderColumn(targetColumnId: string) {
             @input="store.getState().setGlobalFilter(($event.target as HTMLInputElement).value)"
           />
           <div style="flex: 1" />
+          <template v-if="state.batchEditMode && pendingCount > 0">
+            <button
+              type="button"
+              class="osdg-btn osdg-btn--primary"
+              @click="emit('batchCommit', store.getState().commitAllEdits())"
+            >
+              Save ({{ pendingCount }})
+            </button>
+            <button
+              type="button"
+              class="osdg-btn"
+              @click="store.getState().discardAllEdits()"
+            >
+              Discard
+            </button>
+          </template>
           <template v-if="showUndoRedo">
             <button type="button" class="osdg-btn" :disabled="!canUndo" aria-label="Undo" @click="handleUndo">
               ↶ Undo
@@ -577,7 +612,14 @@ function reorderColumn(targetColumnId: string) {
               <td
                 v-for="(col, colIndex) in columns"
                 :key="col.id"
-                :class="['osdg-cell', pinClass(col.id)]"
+                :class="[
+                  'osdg-cell',
+                  pinClass(col.id),
+                  state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] !== undefined ? 'osdg-cell--dirty' : '',
+                  state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? 'osdg-cell--invalid' : '',
+                ]"
+                :title="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`]"
+                :aria-invalid="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? true : undefined"
                 :style="{
                   ...cellPinStyle(col.id, getColumnSize(col, state.columnSizing)),
                   paddingLeft: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,
@@ -651,7 +693,17 @@ function reorderColumn(targetColumnId: string) {
                   >
                     {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
                   </span>
-                  {{ safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError) }}
+                  {{
+                    col.valueFormatter
+                      ? col.valueFormatter({
+                          row: processed.rows[vItem.index].original!,
+                          rowIndex: vItem.index,
+                          columnId: col.id,
+                          value: state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] ?? safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
+                          getValue: () => state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] ?? safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
+                        })
+                      : (state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] ?? safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError))
+                  }}
                 </template>
               </td>
             </template>

@@ -36,6 +36,7 @@ export interface DataGridProps<T> extends GridOptions<T> {
   store?: import('@zineddinebk/grid-core').GridStoreInstance<T>;
   toolbar?: ReactNode;
   onCellEdit?: (rowId: string, columnId: string, value: unknown) => void;
+  onBatchCommit?: (edits: import('@zineddinebk/grid-core').EditAction[]) => void;
   onRowSelectionChange?: (selection: Record<string, boolean>) => void;
 }
 
@@ -52,6 +53,7 @@ export function DataGrid<T>({
   onRetry,
   toolbar,
   onCellEdit,
+  onBatchCommit,
   onRowSelectionChange,
   enableRowSelection,
   store: externalStore,
@@ -166,9 +168,19 @@ export function DataGrid<T>({
       const s = store.getState();
       const row = processed.rowMap.get(rowId);
       const col = s.columns.find((c) => c.id === columnId);
+      if (row && col?.validate) {
+        const validationError = col.validate(value, row);
+        if (validationError) {
+          s.setCellError(rowId, columnId, validationError);
+          s.setEditingCell(null);
+          return;
+        }
+      }
       const prev = row && col ? getCellValue(row, col) : undefined;
       s.commitCellEdit(rowId, columnId, value, prev);
-      onCellEdit?.(rowId, columnId, value);
+      if (!s.batchEditMode) {
+        onCellEdit?.(rowId, columnId, value);
+      }
     },
     [store, onCellEdit, processed.rowMap],
   );
@@ -226,6 +238,7 @@ export function DataGrid<T>({
             showColumnFilters={showColumnFilters}
             onUndo={handleUndo}
             onRedo={handleRedo}
+            onBatchCommit={onBatchCommit}
           />
         ))}
 
@@ -286,6 +299,8 @@ export function DataGrid<T>({
                     rowSelection={state.rowSelection}
                     enableRowSelection={!!enableRowSelection}
                     editingCell={state.editingCell}
+                    pendingEdits={state.pendingEdits}
+                    editErrors={state.editErrors}
                     onToggleSelection={handleToggleSelection}
                     onStartEdit={handleStartEdit}
                     onCommitEdit={handleCommitEdit}

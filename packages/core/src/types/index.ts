@@ -42,6 +42,9 @@ export interface ColumnDef<T> {
   header: string;
   dataType?: ColumnDataType;
   parseValue?: (rawValue: unknown, row: T) => unknown;
+  valueFormatter?: (ctx: CellContext<T>) => string;
+  filterOptions?: string[];
+  validate?: (value: unknown, row: T) => string | null;
   size?: number;
   minSize?: number;
   maxSize?: number;
@@ -101,6 +104,7 @@ export interface GridOptions<T> {
   enableGlobalFilter?: boolean;
   enableExport?: boolean;
   onExport?: (query: ExportQuery) => void | Promise<void>;
+  batchEditMode?: boolean;
   error?: unknown;
   onError?: (error: unknown, context?: string) => void;
   manualPagination?: boolean;
@@ -143,6 +147,9 @@ export interface GridState<T> {
   expandedGroups: Record<string, boolean>;
   expandedTreeRows: Record<string, boolean>;
   editingCell: EditingCell | null;
+  pendingEdits: Record<string, Record<string, unknown>>;
+  editErrors: Record<string, string>;
+  batchEditMode: boolean;
   focusedCell: FocusedCell | null;
   lastSelectedRowId: string | null;
   density: Density;
@@ -223,6 +230,11 @@ export interface GridStoreActions<T> {
   toggleTreeRowExpanded: (rowId: string) => void;
   setEditingCell: (cell: EditingCell | null) => void;
   commitCellEdit: (rowId: string, columnId: string, nextValue: unknown, previousValue?: unknown) => void;
+  stageCellEdit: (rowId: string, columnId: string, nextValue: unknown, previousValue?: unknown) => void;
+  setCellError: (rowId: string, columnId: string, error: string | null) => void;
+  commitAllEdits: () => import('../history/editHistory').EditAction[];
+  discardAllEdits: () => void;
+  getPendingChanges: () => Record<string, Record<string, unknown>>;
   setFocusedCell: (cell: FocusedCell | null) => void;
   setDensity: (density: Density) => void;
   setIsLoading: (isLoading: boolean) => void;

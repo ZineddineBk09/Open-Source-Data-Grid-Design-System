@@ -329,4 +329,54 @@ describe('DataGrid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset columns' }));
     expect(screen.getByRole('columnheader', { name: /email/i })).toBeInTheDocument();
   });
+
+  it('supports typed filters, valueFormatter, cell validation, and batchEditMode Save/Discard', () => {
+    const data = generateEmployees(3);
+    const cols = employeeColumns.slice(0, 5).map((c) =>
+      c.id === 'salary'
+        ? {
+            ...c,
+            dataType: 'number' as const,
+            valueFormatter: ({ value }: { value: unknown }) => `$${value}`,
+            validate: (v: unknown) => (Number(v) < 0 ? 'Must be non-negative' : null),
+          }
+        : c.id === 'department'
+          ? { ...c, filterOptions: ['Engineering', 'Sales'] }
+          : c,
+    );
+    const onBatchCommit = vi.fn();
+    const { container } = render(
+      <DataGrid
+        data={data}
+        columns={cols}
+        getRowId={(r) => r.id}
+        batchEditMode
+        onBatchCommit={onBatchCommit}
+        height={350}
+      />,
+    );
+
+    expect(screen.getByLabelText('Filter Department').tagName).toBe('SELECT');
+    expect(screen.getByText(`$${data[0].salary}`)).toBeInTheDocument();
+
+    const salaryCell = container.querySelectorAll('.osdg-row')[0].querySelectorAll('.osdg-cell')[4];
+    fireEvent.doubleClick(salaryCell);
+    const editor = container.querySelector('.osdg-cell .osdg-input') as HTMLInputElement;
+    fireEvent.change(editor, { target: { value: '-10' } });
+    fireEvent.keyDown(editor, { key: 'Enter' });
+
+    expect(salaryCell).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByRole('button', { name: /Save/i })).not.toBeInTheDocument();
+
+    fireEvent.doubleClick(salaryCell);
+    const editor2 = container.querySelector('.osdg-cell .osdg-input') as HTMLInputElement;
+    fireEvent.change(editor2, { target: { value: '99999' } });
+    fireEvent.keyDown(editor2, { key: 'Enter' });
+
+    expect(screen.getByText('$99999')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save (1)' }));
+    expect(onBatchCommit).toHaveBeenCalledWith([
+      { rowId: data[0].id, columnId: 'salary', previousValue: undefined, nextValue: 99999 },
+    ]);
+  });
 });

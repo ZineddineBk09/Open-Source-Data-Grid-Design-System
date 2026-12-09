@@ -52,6 +52,9 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
     if (prev.onExport !== options.onExport) {
       delta.onExport = options.onExport;
     }
+    if (prev.batchEditMode !== options.batchEditMode) {
+      delta.batchEditMode = options.batchEditMode;
+    }
     if (prev.enableTreeData !== options.enableTreeData) {
       delta.enableTreeData = options.enableTreeData;
     }

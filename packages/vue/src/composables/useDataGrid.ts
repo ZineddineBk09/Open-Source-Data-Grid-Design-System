@@ -61,6 +61,9 @@ export function useDataGrid<T>(
         if (newOptions.onExport !== oldOptions?.onExport) {
           delta.onExport = newOptions.onExport;
         }
+        if (newOptions.batchEditMode !== oldOptions?.batchEditMode) {
+          delta.batchEditMode = newOptions.batchEditMode;
+        }
         if (newOptions.enableTreeData !== oldOptions?.enableTreeData) {
           delta.enableTreeData = newOptions.enableTreeData;
         }

@@ -20,6 +20,7 @@ interface GridToolbarProps<T> {
   showUndoRedo?: boolean;
   onUndo?: () => void;
   onRedo?: () => void;
+  onBatchCommit?: (edits: import('@zineddinebk/grid-core').EditAction[]) => void;
 }
 
 export function GridToolbar<T>({
@@ -34,6 +35,7 @@ export function GridToolbar<T>({
   showUndoRedo = true,
   onUndo,
   onRedo,
+  onBatchCommit,
 }: GridToolbarProps<T>) {
   const state = useSyncExternalStore(
     (cb) => store.subscribe(cb),
@@ -43,6 +45,10 @@ export function GridToolbar<T>({
   const [chooserOpen, setChooserOpen] = useState(false);
   const canUndo = state.editHistory.past.length > 0;
   const canRedo = state.editHistory.future.length > 0;
+  const pendingCount = Object.values(state.pendingEdits).reduce(
+    (sum, cols) => sum + Object.keys(cols).length,
+    0,
+  );
 
   return (
     <div className={`osdg-toolbar-wrap ${className}`}>
@@ -59,6 +65,28 @@ export function GridToolbar<T>({
         )}
 
         <div style={{ flex: 1 }} />
+
+        {state.batchEditMode && pendingCount > 0 && (
+          <>
+            <button
+              type="button"
+              className="osdg-btn osdg-btn--primary"
+              onClick={() => {
+                const edits = state.commitAllEdits();
+                onBatchCommit?.(edits);
+              }}
+            >
+              Save ({pendingCount})
+            </button>
+            <button
+              type="button"
+              className="osdg-btn"
+              onClick={() => state.discardAllEdits()}
+            >
+              Discard
+            </button>
+          </>
+        )}
 
         {showUndoRedo && (
           <>

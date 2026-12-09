@@ -8,6 +8,7 @@ const OPERATORS: { value: FilterOperator; label: string }[] = [
   { value: 'lt', label: 'Less than' },
   { value: 'gte', label: '≥' },
   { value: 'lte', label: '≤' },
+  { value: 'in', label: 'In list' },
 ];
 
 interface ColumnFilterBarProps<T> {
@@ -49,16 +50,53 @@ export function ColumnFilterBar<T>({ store, columns }: ColumnFilterBarProps<T>) 
                 </option>
               ))}
             </select>
-            <input
-              className="osdg-input osdg-filter-value"
-              type="text"
-              value={String(value ?? '')}
-              placeholder={`Filter ${column.header}...`}
-              onChange={(e) =>
-                state.setColumnFilter(column.id, operator, e.target.value)
-              }
-              aria-label={`Filter ${column.header}`}
-            />
+            {column.filterOptions && column.filterOptions.length > 0 ? (
+              <select
+                className="osdg-input osdg-filter-value"
+                value={String(value ?? '')}
+                onChange={(e) =>
+                  state.setColumnFilter(column.id, operator === 'contains' ? 'equals' : operator, e.target.value)
+                }
+                aria-label={`Filter ${column.header}`}
+              >
+                <option value="">All</option>
+                {column.filterOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            ) : column.dataType === 'boolean' ? (
+              <select
+                className="osdg-input osdg-filter-value"
+                value={String(value ?? '')}
+                onChange={(e) =>
+                  state.setColumnFilter(column.id, 'equals', e.target.value)
+                }
+                aria-label={`Filter ${column.header}`}
+              >
+                <option value="">All</option>
+                <option value="true">True</option>
+                <option value="false">False</option>
+              </select>
+            ) : (
+              <input
+                className="osdg-input osdg-filter-value"
+                type={
+                  column.dataType === 'number'
+                    ? 'number'
+                    : column.dataType === 'date'
+                      ? 'date'
+                      : 'text'
+                }
+                value={String(value ?? '')}
+                placeholder={`Filter ${column.header}...`}
+                onChange={(e) =>
+                  state.setColumnFilter(column.id, operator, e.target.value)
+                }
+                aria-label={`Filter ${column.header}`}
+              />
+            )}
           </label>
         );
       })}

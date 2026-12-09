@@ -393,3 +393,12 @@
   overflow: visible;
   z-index: 25;
 }
+
+.osdg-cell--dirty {
+  background-color: color-mix(in srgb, var(--osdg-accent) 10%, transparent);
+}
+
+.osdg-cell--invalid {
+  outline: 2px solid rgb(239 68 68);
+  outline-offset: -2px;
+}

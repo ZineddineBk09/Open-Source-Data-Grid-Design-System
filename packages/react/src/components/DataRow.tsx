@@ -55,6 +55,8 @@ export interface DataRowProps<T> {
   rowSelection: Record<string, boolean>;
   enableRowSelection: boolean;
   editingCell: { rowId: string; columnId: string } | null;
+  pendingEdits?: Record<string, Record<string, unknown>>;
+  editErrors?: Record<string, string>;
   onToggleSelection: (rowId: string, shiftKey?: boolean) => void;
   onStartEdit: (rowId: string, columnId: string) => void;
   onCommitEdit: (rowId: string, columnId: string, value: unknown) => void;
@@ -78,6 +80,8 @@ export const DataRow = memo(function DataRowInner<T>({
   rowSelection,
   enableRowSelection,
   editingCell,
+  pendingEdits,
+  editErrors,
   onToggleSelection,
   onStartEdit,
   onCommitEdit,
@@ -162,7 +166,11 @@ export const DataRow = memo(function DataRowInner<T>({
         </td>
       )}
       {columns.map((column, colIndex) => {
-        const value = safeGetCellValue(row, column, onError);
+        const rawValue = safeGetCellValue(row, column, onError);
+        const stagedValue = pendingEdits?.[rowModel.id]?.[column.id];
+        const isDirty = stagedValue !== undefined;
+        const value = isDirty ? stagedValue : rawValue;
+        const cellError = editErrors?.[`${rowModel.id}::${column.id}`];
         const isEditing =
           editingCell?.rowId === rowModel.id && editingCell?.columnId === column.id;
         const width = getColumnSize(column, columnSizing);
@@ -186,9 +194,11 @@ export const DataRow = memo(function DataRowInner<T>({
         return (
           <td
             key={column.id}
-            className={`osdg-cell ${pinClass}`}
+            className={`osdg-cell ${pinClass} ${isDirty ? 'osdg-cell--dirty' : ''} ${cellError ? 'osdg-cell--invalid' : ''}`}
             style={cellStyle}
             role="gridcell"
+            title={cellError}
+            aria-invalid={cellError ? true : undefined}
             onDoubleClick={() => {
               if (isCellEditable(row, column, rowIndex)) {
                 onStartEdit(rowModel.id, column.id);
@@ -245,7 +255,17 @@ export const DataRow = memo(function DataRowInner<T>({
                     {rowModel.isExpanded !== false ? '▼' : '▶'}
                   </span>
                 )}
-                {String(value ?? '')}
+                {String(
+                  column.valueFormatter
+                    ? column.valueFormatter({
+                        row,
+                        rowIndex,
+                        columnId: column.id,
+                        value,
+                        getValue: () => value,
+                      })
+                    : (value ?? ''),
+                )}
               </>
             )}
           </td>
