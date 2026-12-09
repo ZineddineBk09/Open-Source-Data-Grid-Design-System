@@ -108,17 +108,22 @@ export function osdgPlugin({ addComponents }: { addComponents: (components: Reco
       padding: '4px 8px',
       fontSize: '12px',
     },
-    '.osdg-loading-overlay': {
+    '.osdg-loading-overlay, .osdg-error-overlay': {
       position: 'absolute',
       inset: '0',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'color-mix(in srgb, var(--osdg-bg) 75%, transparent)',
+      background: 'color-mix(in srgb, var(--osdg-bg) 82%, transparent)',
       zIndex: '20',
       fontSize: '14px',
       color: 'var(--osdg-text-muted)',
       gap: '8px',
+      padding: '16px',
+    },
+    '.osdg-error-overlay': {
+      flexDirection: 'column',
+      color: 'var(--osdg-text)',
     },
     '.osdg-loading-spinner': {
       width: '20px',
@@ -162,6 +167,7 @@ export function osdgPlugin({ addComponents }: { addComponents: (components: Reco
       whiteSpace: 'nowrap',
       overflow: 'hidden',
       textOverflow: 'ellipsis',
+      backgroundColor: 'var(--osdg-bg-header)',
     },
     '.osdg-header-cell--sortable': {
       cursor: 'pointer',
@@ -171,6 +177,7 @@ export function osdgPlugin({ addComponents }: { addComponents: (components: Reco
     },
     '.osdg-row': {
       borderBottom: '1px solid var(--osdg-border-color)',
+      backgroundColor: 'var(--osdg-bg)',
     },
     '.osdg-row:hover': {
       backgroundColor: 'var(--osdg-bg-row-hover)',
@@ -221,6 +228,7 @@ export function osdgPlugin({ addComponents }: { addComponents: (components: Reco
       borderTop: '1px solid var(--osdg-border-color)',
       fontSize: '13px',
       color: 'var(--osdg-text-muted)',
+      backgroundColor: 'var(--osdg-bg-header)',
     },
     '.osdg-btn': {
       display: 'inline-flex',

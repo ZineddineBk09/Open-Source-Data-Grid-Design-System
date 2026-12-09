@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { createGridStore } from '@zineddinebk/grid-core';
 import { DataGrid, GridPagination } from '../components/DataGrid';
-import { generateEmployees, employeeColumns } from '../data/sampleData';
+import { generateEmployees, employeeColumns } from '../../../../apps/storybook/src/sampleData';
 
 describe('DataGrid', () => {
   it('renders grid with data', () => {

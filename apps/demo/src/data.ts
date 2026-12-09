@@ -1,1 +1,1 @@
-export * from '../../../packages/react/src/data/sampleData';
+export * from '../../storybook/src/sampleData';

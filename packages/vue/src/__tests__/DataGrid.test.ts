@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { mount } from '@vue/test-utils';
 import type { Component } from 'vue';
 import DataGrid from '../components/DataGrid.vue';
-import { generateEmployees, employeeColumns, type Employee } from '../data/sampleData';
+import { generateEmployees, employeeColumns, type Employee } from '../../../../apps/storybook/src/sampleData';
 
 const TypedDataGrid = DataGrid as unknown as Component;
 
