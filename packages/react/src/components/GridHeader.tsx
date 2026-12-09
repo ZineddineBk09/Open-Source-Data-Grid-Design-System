@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { ColumnDef, GridStore, RowModel } from '@zineddinebk/grid-core';
 import { getColumnSize } from '@zineddinebk/grid-core';
 import { useColumnResize } from '../hooks/useColumnResize';
@@ -11,6 +12,10 @@ interface HeaderCellProps<T> {
   column: ColumnDef<T>;
   width: number;
   sortDirection: 'asc' | 'desc' | false;
+  pinPosition: 'left' | 'right' | false;
+  menuOpen: boolean;
+  onToggleMenu: () => void;
+  onCloseMenu: () => void;
   onSort: (e: React.MouseEvent) => void;
   store: { getState: () => GridStore<T> };
   enableResizing: boolean;
@@ -27,6 +32,10 @@ function HeaderCell<T>({
   column,
   width,
   sortDirection,
+  pinPosition,
+  menuOpen,
+  onToggleMenu,
+  onCloseMenu,
   onSort,
   store,
   enableResizing,
@@ -52,7 +61,7 @@ function HeaderCell<T>({
 
   return (
     <th
-      className={`osdg-header-cell ${sortable ? 'osdg-header-cell--sortable' : ''} ${pinClass}`}
+      className={`osdg-header-cell ${sortable ? 'osdg-header-cell--sortable' : ''} ${pinClass} ${menuOpen ? 'osdg-header-cell--menu-open' : ''}`}
       style={style}
       onClick={sortable ? onSort : undefined}
       role="columnheader"
@@ -64,8 +73,87 @@ function HeaderCell<T>({
       onDragOver={onDragOver}
       onDrop={onDrop}
     >
-      {column.header}
-      {sortable && <SortIndicator direction={sortDirection} />}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{column.header}</span>
+        {sortable && <SortIndicator direction={sortDirection} />}
+        <button
+          type="button"
+          className="osdg-header-menu-btn"
+          aria-label={`Column menu for ${column.header}`}
+          aria-expanded={menuOpen}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleMenu();
+          }}
+        >
+          ⋮
+        </button>
+      </div>
+      {menuOpen && (
+        <div
+          className="osdg-menu"
+          role="menu"
+          aria-label={`${column.header} actions`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {sortable && (
+            <>
+              <button
+                type="button"
+                className="osdg-menu-item"
+                onClick={() => {
+                  store.getState().setSorting([{ id: column.id, desc: false }]);
+                  onCloseMenu();
+                }}
+              >
+                Sort ascending
+              </button>
+              <button
+                type="button"
+                className="osdg-menu-item"
+                onClick={() => {
+                  store.getState().setSorting([{ id: column.id, desc: true }]);
+                  onCloseMenu();
+                }}
+              >
+                Sort descending
+              </button>
+            </>
+          )}
+          <button
+            type="button"
+            className="osdg-menu-item"
+            onClick={() => {
+              store.getState().pinColumn(column.id, pinPosition === 'left' ? false : 'left');
+              onCloseMenu();
+            }}
+          >
+            {pinPosition === 'left' ? 'Unpin from left' : 'Pin left'}
+          </button>
+          <button
+            type="button"
+            className="osdg-menu-item"
+            onClick={() => {
+              store.getState().pinColumn(column.id, pinPosition === 'right' ? false : 'right');
+              onCloseMenu();
+            }}
+          >
+            {pinPosition === 'right' ? 'Unpin from right' : 'Pin right'}
+          </button>
+          {column.enableHiding !== false && (
+            <button
+              type="button"
+              className="osdg-menu-item"
+              onClick={() => {
+                store.getState().toggleColumnVisibility(column.id);
+                onCloseMenu();
+              }}
+            >
+              Hide column
+            </button>
+          )}
+        </div>
+      )}
       {enableResizing && column.enableResizing !== false && (
         <div
           className="osdg-resize-handle"
@@ -112,6 +200,7 @@ export function GridHeader<T>({
   onDragStart,
   onDropColumn,
 }: GridHeaderProps<T>) {
+  const [openMenuColId, setOpenMenuColId] = useState<string | null>(null);
   const selectableRows = processedRows.filter((r) => r.original != null);
   const allSelected =
     selectableRows.length > 0 && selectableRows.every((r) => rowSelection[r.id]);
@@ -154,6 +243,12 @@ export function GridHeader<T>({
               column={column}
               width={width}
               sortDirection={getSortDirection(column.id)}
+              pinPosition={pinLeft != null ? 'left' : pinRight != null ? 'right' : false}
+              menuOpen={openMenuColId === column.id}
+              onToggleMenu={() =>
+                setOpenMenuColId((prev) => (prev === column.id ? null : column.id))
+              }
+              onCloseMenu={() => setOpenMenuColId(null)}
               onSort={(e) => store.getState().toggleSorting(column.id, e.shiftKey)}
               store={store}
               enableResizing={enableColumnResizing}

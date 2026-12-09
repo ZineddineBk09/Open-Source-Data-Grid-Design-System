@@ -32,6 +32,7 @@ export interface DataGridProps<T> extends GridOptions<T> {
   showToolbar?: boolean;
   showPagination?: boolean;
   showColumnFilters?: boolean;
+  showColumnChooser?: boolean;
   showUndoRedo?: boolean;
   isLoading?: boolean;
   store?: GridStoreInstance<T>;
@@ -44,6 +45,7 @@ const props = withDefaults(defineProps<DataGridProps<T>>(), {
   showToolbar: true,
   showPagination: true,
   showColumnFilters: true,
+  showColumnChooser: true,
   showUndoRedo: true,
   isLoading: false,
   store: undefined,
@@ -62,6 +64,8 @@ const emit = defineEmits<{
 
 const scrollRef = ref<HTMLElement | null>(null);
 const dragColumnId = ref<string | null>(null);
+const chooserOpen = ref(false);
+const openMenuColId = ref<string | null>(null);
 const shiftPressed = ref(false);
 const editValue = ref('');
 const editCancelled = ref(false);
@@ -370,6 +374,36 @@ function reorderColumn(targetColumnId: string) {
             <option value="default">Default</option>
             <option value="comfortable">Comfortable</option>
           </select>
+          <div v-if="showColumnChooser" class="osdg-menu-wrap">
+            <button
+              type="button"
+              class="osdg-btn"
+              aria-label="Toggle columns"
+              :aria-expanded="chooserOpen"
+              @click="chooserOpen = !chooserOpen"
+            >
+              Columns
+            </button>
+            <div v-if="chooserOpen" class="osdg-menu" role="menu" aria-label="Column visibility">
+              <label v-for="col in state.columns" :key="col.id" class="osdg-menu-item">
+                <input
+                  type="checkbox"
+                  class="osdg-checkbox"
+                  :checked="state.columnVisibility[col.id] !== false"
+                  :disabled="col.enableHiding === false"
+                  @change="store.getState().toggleColumnVisibility(col.id)"
+                />
+                <span>{{ col.header }}</span>
+              </label>
+              <button
+                type="button"
+                class="osdg-menu-item"
+                @click="store.getState().resetColumns(); chooserOpen = false"
+              >
+                Reset columns
+              </button>
+            </div>
+          </div>
           <button v-if="state.enableExport" type="button" class="osdg-btn osdg-btn--primary" @click="handleExport">
             Export CSV
           </button>
@@ -416,7 +450,7 @@ function reorderColumn(targetColumnId: string) {
             <th
               v-for="col in columns"
               :key="col.id"
-              :class="['osdg-header-cell', col.enableSorting !== false ? 'osdg-header-cell--sortable' : '', pinClass(col.id)]"
+              :class="['osdg-header-cell', col.enableSorting !== false ? 'osdg-header-cell--sortable' : '', pinClass(col.id), openMenuColId === col.id ? 'osdg-header-cell--menu-open' : '']"
               :style="cellPinStyle(col.id, getColumnSize(col, state.columnSizing))"
               role="columnheader"
               :aria-sort="getAriaSort(col.id)"
@@ -426,10 +460,61 @@ function reorderColumn(targetColumnId: string) {
               @dragover.prevent
               @drop="reorderColumn(col.id)"
             >
-              {{ col.header }}
-              <span v-if="getSortDirection(col.id)" style="margin-left: 4px">
-                {{ getSortDirection(col.id) === 'asc' ? '↑' : '↓' }}
-              </span>
+              <div style="display: flex; align-items: center; gap: 4px">
+                <span style="overflow: hidden; text-overflow: ellipsis">{{ col.header }}</span>
+                <span v-if="getSortDirection(col.id)" style="margin-left: 4px">
+                  {{ getSortDirection(col.id) === 'asc' ? '↑' : '↓' }}
+                </span>
+                <button
+                  type="button"
+                  class="osdg-header-menu-btn"
+                  :aria-label="`Column menu for ${col.header}`"
+                  :aria-expanded="openMenuColId === col.id"
+                  @click.stop="openMenuColId = openMenuColId === col.id ? null : col.id"
+                >
+                  ⋮
+                </button>
+              </div>
+              <div v-if="openMenuColId === col.id" class="osdg-menu" role="menu" @click.stop>
+                <button
+                  v-if="col.enableSorting !== false"
+                  type="button"
+                  class="osdg-menu-item"
+                  @click="store.getState().setSorting([{ id: col.id, desc: false }]); openMenuColId = null"
+                >
+                  Sort ascending
+                </button>
+                <button
+                  v-if="col.enableSorting !== false"
+                  type="button"
+                  class="osdg-menu-item"
+                  @click="store.getState().setSorting([{ id: col.id, desc: true }]); openMenuColId = null"
+                >
+                  Sort descending
+                </button>
+                <button
+                  type="button"
+                  class="osdg-menu-item"
+                  @click="store.getState().pinColumn(col.id, pinOffsets[`left-${col.id}`] != null ? false : 'left'); openMenuColId = null"
+                >
+                  {{ pinOffsets[`left-${col.id}`] != null ? 'Unpin from left' : 'Pin left' }}
+                </button>
+                <button
+                  type="button"
+                  class="osdg-menu-item"
+                  @click="store.getState().pinColumn(col.id, pinOffsets[`right-${col.id}`] != null ? false : 'right'); openMenuColId = null"
+                >
+                  {{ pinOffsets[`right-${col.id}`] != null ? 'Unpin from right' : 'Pin right' }}
+                </button>
+                <button
+                  v-if="col.enableHiding !== false"
+                  type="button"
+                  class="osdg-menu-item"
+                  @click="store.getState().toggleColumnVisibility(col.id); openMenuColId = null"
+                >
+                  Hide column
+                </button>
+              </div>
               <div
                 v-if="state.enableColumnResizing && col.enableResizing !== false"
                 class="osdg-resize-handle"

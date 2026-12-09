@@ -309,4 +309,24 @@ describe('DataGrid', () => {
       }),
     );
   });
+
+  it('supports column visibility chooser and header column menu actions', () => {
+    const data = generateEmployees(3);
+    render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns.slice(0, 3)}
+        getRowId={(r) => r.id}
+        height={300}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Column menu for Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide column' }));
+    expect(screen.queryByRole('columnheader', { name: /email/i })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle columns' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reset columns' }));
+    expect(screen.getByRole('columnheader', { name: /email/i })).toBeInTheDocument();
+  });
 });

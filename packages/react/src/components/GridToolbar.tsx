@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import type { GridStore, Density } from '@zineddinebk/grid-core';
 import {
   downloadCsv,
@@ -15,6 +15,7 @@ interface GridToolbarProps<T> {
   showExport?: boolean;
   showGlobalFilter?: boolean;
   showColumnFilters?: boolean;
+  showColumnChooser?: boolean;
   showDensity?: boolean;
   showUndoRedo?: boolean;
   onUndo?: () => void;
@@ -28,6 +29,7 @@ export function GridToolbar<T>({
   showExport = true,
   showGlobalFilter = true,
   showColumnFilters = true,
+  showColumnChooser = true,
   showDensity = true,
   showUndoRedo = true,
   onUndo,
@@ -38,6 +40,7 @@ export function GridToolbar<T>({
     () => store.getState(),
     () => store.getState(),
   );
+  const [chooserOpen, setChooserOpen] = useState(false);
   const canUndo = state.editHistory.past.length > 0;
   const canRedo = state.editHistory.future.length > 0;
 
@@ -93,6 +96,49 @@ export function GridToolbar<T>({
             <option value="default">Default</option>
             <option value="comfortable">Comfortable</option>
           </select>
+        )}
+
+        {showColumnChooser && (
+          <div className="osdg-menu-wrap">
+            <button
+              type="button"
+              className="osdg-btn"
+              aria-expanded={chooserOpen}
+              aria-label="Toggle columns"
+              onClick={() => setChooserOpen((o) => !o)}
+            >
+              Columns
+            </button>
+            {chooserOpen && (
+              <div className="osdg-menu" role="menu" aria-label="Column visibility">
+                {state.columns.map((col) => {
+                  const isVisible = state.columnVisibility[col.id] !== false;
+                  return (
+                    <label key={col.id} className="osdg-menu-item">
+                      <input
+                        type="checkbox"
+                        className="osdg-checkbox"
+                        checked={isVisible}
+                        disabled={col.enableHiding === false}
+                        onChange={() => state.toggleColumnVisibility(col.id)}
+                      />
+                      <span>{col.header}</span>
+                    </label>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="osdg-menu-item"
+                  onClick={() => {
+                    state.resetColumns();
+                    setChooserOpen(false);
+                  }}
+                >
+                  Reset columns
+                </button>
+              </div>
+            )}
+          </div>
         )}
 
         {showExport && state.enableExport && (

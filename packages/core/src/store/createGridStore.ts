@@ -17,6 +17,7 @@ import type {
   GridState,
   GridStore,
   GridStoreActions,
+  GridViewState,
   PaginationState,
   SortingState,
 } from '../types';
@@ -52,6 +53,7 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     pagination: options.initialState?.pagination ?? { pageIndex: 0, pageSize: 50 },
     rowSelection: options.initialState?.rowSelection ?? {},
     columnSizing: options.initialState?.columnSizing ?? {},
+    columnVisibility: options.initialState?.columnVisibility ?? {},
     columnOrder: options.initialState?.columnOrder ?? options.columns.map((c) => c.id),
     columnPinning: options.initialState?.columnPinning ?? buildInitialPinning(options.columns),
     grouping: options.initialState?.grouping ?? options.grouping ?? [],
@@ -326,6 +328,53 @@ export function createGridStore<T>(options: GridOptions<T>) {
       const maxSize = column?.maxSize ?? 600;
       const clamped = Math.max(minSize, Math.min(maxSize, size));
       set({ columnSizing: { ...get().columnSizing, [columnId]: clamped } });
+    },
+
+    setColumnVisibility: (columnVisibility) => set({ columnVisibility }),
+
+    toggleColumnVisibility: (columnId) => {
+      const col = get().columns.find((c) => c.id === columnId);
+      if (col?.enableHiding === false) return;
+      const current = get().columnVisibility;
+      const isVisible = current[columnId] !== false;
+      set({ columnVisibility: { ...current, [columnId]: !isVisible } });
+    },
+
+    resetColumns: () => {
+      const cols = get().columns;
+      set({
+        columnOrder: cols.map((c) => c.id),
+        columnSizing: {},
+        columnVisibility: {},
+        columnPinning: buildInitialPinning(cols),
+      });
+    },
+
+    getViewState: (): GridViewState => {
+      const s = get();
+      return {
+        columnOrder: s.columnOrder,
+        columnSizing: s.columnSizing,
+        columnVisibility: s.columnVisibility,
+        columnPinning: s.columnPinning,
+        sorting: s.sorting,
+        columnFilters: s.columnFilters,
+        density: s.density,
+        grouping: s.grouping,
+      };
+    },
+
+    applyViewState: (view) => {
+      const patch: Partial<GridState<T>> = {};
+      if (view.columnOrder) patch.columnOrder = view.columnOrder;
+      if (view.columnSizing) patch.columnSizing = view.columnSizing;
+      if (view.columnVisibility) patch.columnVisibility = view.columnVisibility;
+      if (view.columnPinning) patch.columnPinning = view.columnPinning;
+      if (view.sorting) patch.sorting = view.sorting;
+      if (view.columnFilters) patch.columnFilters = view.columnFilters;
+      if (view.density) patch.density = view.density;
+      if (view.grouping) patch.grouping = view.grouping;
+      if (Object.keys(patch).length > 0) set(patch);
     },
 
     setColumnOrder: (columnOrder) => set({ columnOrder }),

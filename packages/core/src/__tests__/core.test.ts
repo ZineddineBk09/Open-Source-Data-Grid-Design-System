@@ -464,4 +464,37 @@ describe('tree data, selectors, filters, and comparators', () => {
     const sortedRes = processGridData(store.getState());
     expect(sortedRes.rows.map((r) => r.id)).toEqual(['dept-1', 'e1', 'e2', 'dept-2', 's1']);
   });
+
+  it('toggles column visibility, resets columns, and serializes/restores GridViewState', () => {
+    const store = createGridStore({
+      data,
+      columns: [
+        { ...columns[0], enableHiding: false },
+        ...columns.slice(1),
+      ],
+      getRowId: (r) => r.id,
+    });
+
+    store.getState().toggleColumnVisibility('name'); // blocked by enableHiding: false
+    store.getState().toggleColumnVisibility('salary');
+    expect(getOrderedColumns(store.getState()).all.map((c) => c.id)).toEqual([
+      'name',
+      'department',
+      'status',
+    ]);
+
+    store.getState().pinColumn('department', 'left');
+    const saved = store.getState().getViewState();
+    store.getState().resetColumns();
+    expect(getOrderedColumns(store.getState()).all).toHaveLength(4);
+    expect(store.getState().columnPinning.left).toEqual([]);
+
+    store.getState().applyViewState(saved);
+    expect(getOrderedColumns(store.getState()).left.map((c) => c.id)).toEqual(['department']);
+    expect(getOrderedColumns(store.getState()).all.map((c) => c.id)).toEqual([
+      'department',
+      'name',
+      'status',
+    ]);
+  });
 });

@@ -331,15 +331,16 @@ export function getOrderedColumns<T>(state: GridState<T>) {
 
   const seen = new Set<string>();
   const ordered: typeof state.columns = [];
+  const visibility = state.columnVisibility ?? {};
   for (const id of baseOrder) {
     const col = columnMap.get(id);
-    if (col && !seen.has(id)) {
+    if (col && !seen.has(id) && visibility[id] !== false) {
       seen.add(id);
       ordered.push(col);
     }
   }
   for (const col of state.columns) {
-    if (!seen.has(col.id)) {
+    if (!seen.has(col.id) && visibility[col.id] !== false) {
       seen.add(col.id);
       ordered.push(col);
     }

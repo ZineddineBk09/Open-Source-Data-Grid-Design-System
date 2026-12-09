@@ -102,8 +102,9 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
         columns: state.columns,
         columnOrder: state.columnOrder,
         columnPinning: state.columnPinning,
+        columnVisibility: state.columnVisibility,
       } as typeof state),
-    [state.columns, state.columnOrder, state.columnPinning],
+    [state.columns, state.columnOrder, state.columnPinning, state.columnVisibility],
   );
   const rowHeight = DENSITY_ROW_HEIGHT[state.density];
 

@@ -114,6 +114,17 @@ export interface GridOptions<T> {
   initialState?: Partial<GridState<T>>;
 }
 
+export interface GridViewState {
+  columnOrder: string[];
+  columnSizing: Record<string, number>;
+  columnVisibility: Record<string, boolean>;
+  columnPinning: ColumnPinningState;
+  sorting: SortingState[];
+  columnFilters: ColumnFilter[];
+  density: Density;
+  grouping: string[];
+}
+
 export interface GridState<T> {
   data: T[];
   columns: ColumnDef<T>[];
@@ -125,6 +136,7 @@ export interface GridState<T> {
   pagination: PaginationState;
   rowSelection: Record<string, boolean>;
   columnSizing: Record<string, number>;
+  columnVisibility: Record<string, boolean>;
   columnOrder: string[];
   columnPinning: ColumnPinningState;
   grouping: string[];
@@ -197,6 +209,11 @@ export interface GridStoreActions<T> {
   setRowSelection: (selection: Record<string, boolean>) => void;
   toggleAllRowsSelected: (rowIds: string[]) => void;
   setColumnSizing: (columnId: string, size: number) => void;
+  setColumnVisibility: (visibility: Record<string, boolean>) => void;
+  toggleColumnVisibility: (columnId: string) => void;
+  resetColumns: () => void;
+  getViewState: () => GridViewState;
+  applyViewState: (view: Partial<GridViewState>) => void;
   setColumnOrder: (order: string[]) => void;
   reorderColumn: (fromColumnId: string, toColumnId: string) => void;
   setColumnPinning: (pinning: Partial<ColumnPinningState>) => void;
