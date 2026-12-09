@@ -59,7 +59,7 @@ export function ColumnFilterBar<T>({ store, columns }: ColumnFilterBarProps<T>) 
                 }
                 aria-label={`Filter ${column.header}`}
               >
-                <option value="">All</option>
+                <option value="">{state.labels.allOption}</option>
                 {column.filterOptions.map((opt) => (
                   <option key={opt} value={opt}>
                     {opt}
@@ -75,7 +75,7 @@ export function ColumnFilterBar<T>({ store, columns }: ColumnFilterBarProps<T>) 
                 }
                 aria-label={`Filter ${column.header}`}
               >
-                <option value="">All</option>
+                <option value="">{state.labels.allOption}</option>
                 <option value="true">True</option>
                 <option value="false">False</option>
               </select>
@@ -106,7 +106,7 @@ export function ColumnFilterBar<T>({ store, columns }: ColumnFilterBarProps<T>) 
           className="osdg-btn"
           onClick={() => state.setColumnFilters([])}
         >
-          Clear filters
+          {state.labels.clearFilters}
         </button>
       )}
     </div>

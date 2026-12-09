@@ -158,7 +158,7 @@ export function osdgPlugin({ addComponents }: { addComponents: (components: Reco
     },
     '.osdg-header-cell': {
       padding: 'var(--osdg-cell-padding-y) var(--osdg-cell-padding-x)',
-      textAlign: 'left',
+      textAlign: 'start',
       fontWeight: '600',
       fontSize: '13px',
       color: 'var(--osdg-text-muted)',
@@ -197,19 +197,19 @@ export function osdgPlugin({ addComponents }: { addComponents: (components: Reco
     },
     '.osdg-cell--pinned-left': {
       position: 'sticky',
-      left: '0',
+      insetInlineStart: 'var(--osdg-pin-start, 0)',
       zIndex: '5',
       backgroundColor: 'inherit',
     },
     '.osdg-cell--pinned-right': {
       position: 'sticky',
-      right: '0',
+      insetInlineEnd: 'var(--osdg-pin-end, 0)',
       zIndex: '5',
       backgroundColor: 'inherit',
     },
     '.osdg-resize-handle': {
       position: 'absolute',
-      right: '0',
+      insetInlineEnd: '0',
       top: '0',
       height: '100%',
       width: '4px',

@@ -109,6 +109,9 @@ export interface GridOptions<T> {
   enableGrouping?: boolean;
   enableGlobalFilter?: boolean;
   enableExport?: boolean;
+  csvDelimiter?: string;
+  labels?: Partial<import('../i18n').GridLabels>;
+  dir?: 'ltr' | 'rtl' | 'auto';
   onExport?: (query: ExportQuery) => void | Promise<void>;
   batchEditMode?: boolean;
   error?: unknown;
@@ -167,6 +170,9 @@ export interface GridState<T> {
   enableGrouping: boolean;
   enableGlobalFilter: boolean;
   enableExport: boolean;
+  csvDelimiter: string;
+  labels: import('../i18n').GridLabels;
+  dir?: 'ltr' | 'rtl' | 'auto';
   onExport?: (query: ExportQuery) => void | Promise<void>;
   enableTreeData: boolean;
   manualPagination: boolean;

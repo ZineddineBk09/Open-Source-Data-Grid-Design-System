@@ -57,7 +57,7 @@ export function GridToolbar<T>({
           <input
             type="search"
             className="osdg-input"
-            placeholder="Search all columns..."
+            placeholder={state.labels.searchPlaceholder}
             value={state.globalFilter}
             onChange={(e) => state.setGlobalFilter(e.target.value)}
             aria-label="Global search"
@@ -76,14 +76,14 @@ export function GridToolbar<T>({
                 onBatchCommit?.(edits);
               }}
             >
-              Save ({pendingCount})
+              {state.labels.save} ({pendingCount})
             </button>
             <button
               type="button"
               className="osdg-btn"
               onClick={() => state.discardAllEdits()}
             >
-              Discard
+              {state.labels.discard}
             </button>
           </>
         )}
@@ -98,7 +98,7 @@ export function GridToolbar<T>({
               title="Undo (Ctrl+Z)"
               aria-label="Undo"
             >
-              ↶ Undo
+              {state.labels.undo}
             </button>
             <button
               type="button"
@@ -108,7 +108,7 @@ export function GridToolbar<T>({
               title="Redo (Ctrl+Shift+Z)"
               aria-label="Redo"
             >
-              ↷ Redo
+              {state.labels.redo}
             </button>
           </>
         )}
@@ -120,9 +120,9 @@ export function GridToolbar<T>({
             onChange={(e) => state.setDensity(e.target.value as Density)}
             aria-label="Row density"
           >
-            <option value="compact">Compact</option>
-            <option value="default">Default</option>
-            <option value="comfortable">Comfortable</option>
+            <option value="compact">{state.labels.densityCompact}</option>
+            <option value="default">{state.labels.densityDefault}</option>
+            <option value="comfortable">{state.labels.densityComfortable}</option>
           </select>
         )}
 
@@ -135,7 +135,7 @@ export function GridToolbar<T>({
               aria-label="Toggle columns"
               onClick={() => setChooserOpen((o) => !o)}
             >
-              Columns
+              {state.labels.columns}
             </button>
             {chooserOpen && (
               <div className="osdg-menu" role="menu" aria-label="Column visibility">
@@ -162,7 +162,7 @@ export function GridToolbar<T>({
                     setChooserOpen(false);
                   }}
                 >
-                  Reset columns
+                  {state.labels.resetColumns}
                 </button>
               </div>
             )}
@@ -199,11 +199,11 @@ export function GridToolbar<T>({
                 selectedIds.length > 0
                   ? processedRows.filter((r, i) => selectedSet.has(s.getRowId(r, i)))
                   : processedRows;
-              const csv = exportToCsv(rows, orderedCols);
+              const csv = exportToCsv(rows, orderedCols, { delimiter: s.csvDelimiter });
               downloadCsv(csv, 'grid-export.csv');
             }}
           >
-            Export CSV
+            {state.labels.exportCsv}
           </button>
         )}
       </div>

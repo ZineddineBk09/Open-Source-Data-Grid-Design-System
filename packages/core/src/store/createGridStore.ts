@@ -6,6 +6,7 @@ import {
   undoEdit,
   type EditAction,
 } from '../history/editHistory';
+import { resolveGridLabels } from '../i18n';
 import type {
   ColumnDef,
   ColumnPinningState,
@@ -74,6 +75,9 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     enableGrouping: options.enableGrouping ?? false,
     enableGlobalFilter: options.enableGlobalFilter ?? true,
     enableExport: options.enableExport ?? true,
+    csvDelimiter: options.csvDelimiter ?? ',',
+    labels: resolveGridLabels(options.labels),
+    dir: options.dir,
     onExport: options.onExport,
     enableTreeData: options.enableTreeData ?? !!options.getSubRows,
     manualPagination: options.manualPagination ?? false,
@@ -170,6 +174,15 @@ export function createGridStore<T>(options: GridOptions<T>) {
       }
       if (nextOptions.enableExport !== undefined && nextOptions.enableExport !== current.enableExport) {
         patch.enableExport = nextOptions.enableExport;
+      }
+      if (nextOptions.csvDelimiter !== undefined && nextOptions.csvDelimiter !== current.csvDelimiter) {
+        patch.csvDelimiter = nextOptions.csvDelimiter;
+      }
+      if (nextOptions.labels !== undefined) {
+        patch.labels = resolveGridLabels(nextOptions.labels);
+      }
+      if ('dir' in nextOptions && nextOptions.dir !== current.dir) {
+        patch.dir = nextOptions.dir;
       }
       if ('onExport' in nextOptions && nextOptions.onExport !== current.onExport) {
         patch.onExport = nextOptions.onExport;

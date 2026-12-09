@@ -123,7 +123,7 @@ export const DataRow = memo(function DataRowInner<T>({
           height: rowHeight,
           position: 'absolute',
           top: 0,
-          left: 0,
+          insetInlineStart: 0,
           width: '100%',
           transform: `translateY(${translateY}px)`,
           ...style,
@@ -149,7 +149,7 @@ export const DataRow = memo(function DataRowInner<T>({
           id={`${gridId}-cell-${rowIndex}-0`}
           className={`osdg-cell ${isFocusedGroup ? 'osdg-cell--focused' : ''}`}
           colSpan={columns.length + (enableRowSelection ? 1 : 0) + detailCols}
-          style={{ paddingLeft: `${12 + rowModel.depth * 20}px`, cursor: 'pointer' }}
+          style={{ paddingInlineStart: `${12 + rowModel.depth * 20}px`, cursor: 'pointer' }}
           tabIndex={0}
           aria-expanded={rowModel.isExpanded !== false}
           onClick={() => onToggleGroup(rowModel.id)}
@@ -161,15 +161,15 @@ export const DataRow = memo(function DataRowInner<T>({
           }}
           role="gridcell"
         >
-          <span style={{ marginRight: 8 }}>{rowModel.isExpanded !== false ? '▼' : '▶'}</span>
+          <span style={{ marginInlineEnd: 8 }}>{rowModel.isExpanded !== false ? '▼' : '▶'}</span>
           <span>{String(rowModel.groupValue ?? rowModel.id)}</span>
           {rowModel.groupCount != null && (
-            <span style={{ marginLeft: 8, opacity: 0.7, fontWeight: 400 }}>
+            <span style={{ marginInlineStart: 8, opacity: 0.7, fontWeight: 400 }}>
               ({rowModel.groupCount})
             </span>
           )}
           {aggEntries.length > 0 && (
-            <span style={{ marginLeft: 12, opacity: 0.75, fontWeight: 400, fontSize: '0.9em' }}>
+            <span style={{ marginInlineStart: 12, opacity: 0.75, fontWeight: 400, fontSize: '0.9em' }}>
               {aggEntries.join(' · ')}
             </span>
           )}
@@ -215,9 +215,10 @@ export const DataRow = memo(function DataRowInner<T>({
               width: 48,
               minWidth: 48,
               maxWidth: 48,
-              left: renderDetailPanel ? 36 : 0,
+              insetInlineStart: renderDetailPanel ? 36 : 0,
+              '--osdg-pin-start': renderDetailPanel ? '36px' : '0px',
               textAlign: 'center',
-            }}
+            } as React.CSSProperties}
             role="gridcell"
           >
           <input
@@ -251,18 +252,24 @@ export const DataRow = memo(function DataRowInner<T>({
         const pinLeft = pinOffsets[`left-${column.id}`];
         const pinRight = pinOffsets[`right-${column.id}`];
         let pinClass = '';
-        const cellStyle: React.CSSProperties = { width, minWidth: width, maxWidth: width };
-        if (colIndex === 0) cellStyle.paddingLeft = `${12 + depthPad}px`;
+        const cellStyle: React.CSSProperties & Record<string, string | number | undefined> = {
+          width,
+          minWidth: width,
+          maxWidth: width,
+        };
+        if (colIndex === 0) cellStyle.paddingInlineStart = `${12 + depthPad}px`;
 
         if (pinLeft != null) {
           pinClass = 'osdg-cell--pinned-left';
           if (column.id === leftPinnedLastId) pinClass += ' osdg-cell--pinned-left-last';
-          cellStyle.left = pinLeft;
+          cellStyle.insetInlineStart = pinLeft;
+          cellStyle['--osdg-pin-start'] = `${pinLeft}px`;
         }
         if (pinRight != null) {
           pinClass = 'osdg-cell--pinned-right';
           if (column.id === rightPinnedFirstId) pinClass += ' osdg-cell--pinned-right-first';
-          cellStyle.right = pinRight;
+          cellStyle.insetInlineEnd = pinRight;
+          cellStyle['--osdg-pin-end'] = `${pinRight}px`;
         }
 
         return (
@@ -317,7 +324,7 @@ export const DataRow = memo(function DataRowInner<T>({
                   <span
                     role="button"
                     tabIndex={0}
-                    style={{ marginRight: 8, cursor: 'pointer' }}
+                    style={{ marginInlineEnd: 8, cursor: 'pointer' }}
                     onClick={(e) => {
                       e.stopPropagation();
                       onToggleTreeRow?.(rowModel.id);
@@ -359,7 +366,7 @@ export const DataRow = memo(function DataRowInner<T>({
                   height: detailHeight,
                   position: 'absolute',
                   top: 0,
-                  left: 0,
+                  insetInlineStart: 0,
                   width: '100%',
                   transform: `translateY(${translateY + rowHeight}px)`,
                 }

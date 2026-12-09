@@ -61,7 +61,7 @@ const filterable = computed(() => props.columns.filter((c) => c.enableFiltering 
           )
         "
       >
-        <option value="">All</option>
+        <option value="">{{ snap.labels.allOption }}</option>
         <option v-for="opt in column.filterOptions" :key="opt" :value="opt">{{ opt }}</option>
       </select>
       <select
@@ -77,7 +77,7 @@ const filterable = computed(() => props.columns.filter((c) => c.enableFiltering 
           )
         "
       >
-        <option value="">All</option>
+        <option value="">{{ snap.labels.allOption }}</option>
         <option value="true">True</option>
         <option value="false">False</option>
       </select>
@@ -103,7 +103,7 @@ const filterable = computed(() => props.columns.filter((c) => c.enableFiltering 
       class="osdg-btn"
       @click="store.getState().setColumnFilters([])"
     >
-      Clear filters
+      {{ snap.labels.clearFilters }}
     </button>
   </div>
 </template>

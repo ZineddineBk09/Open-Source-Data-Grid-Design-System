@@ -322,6 +322,7 @@ export function DataGrid<T>({
   return (
     <div
       className={`osdg-grid ${dark ? 'osdg-grid--dark' : ''} ${densityClass} ${className}`}
+      dir={state.dir}
       style={{ height, ...gridThemeStyle }}
       role="grid"
       aria-rowcount={processed.rowCount}
@@ -350,7 +351,7 @@ export function DataGrid<T>({
           {(isLoading || state.isLoading) && (
             <div className="osdg-loading-overlay" role="status" aria-live="polite">
               <div className="osdg-loading-spinner" />
-              Loading...
+              {state.labels.loading}
             </div>
           )}
           {activeError != null && !isLoading && !state.isLoading && (
@@ -361,7 +362,7 @@ export function DataGrid<T>({
                 </span>
                 {onRetry && (
                   <button type="button" className="osdg-btn" onClick={onRetry}>
-                    Retry
+                    {state.labels.retry}
                   </button>
                 )}
               </div>
@@ -445,8 +446,9 @@ export function DataGrid<T>({
                         width: 48,
                         minWidth: 48,
                         maxWidth: 48,
-                        left: renderDetailPanel ? 36 : 0,
-                      }}
+                        insetInlineStart: renderDetailPanel ? 36 : 0,
+                        '--osdg-pin-start': renderDetailPanel ? '36px' : '0px',
+                      } as React.CSSProperties}
                     />
                   )}
                   {columns.map((column) => {
@@ -455,16 +457,22 @@ export function DataGrid<T>({
                     const pinLeft = pinOffsets[`left-${column.id}`];
                     const pinRight = pinOffsets[`right-${column.id}`];
                     let pinClass = '';
-                    const style: React.CSSProperties = { width, minWidth: width, maxWidth: width };
+                    const style: React.CSSProperties & Record<string, string | number> = {
+                      width,
+                      minWidth: width,
+                      maxWidth: width,
+                    };
                     if (pinLeft != null) {
                       pinClass = 'osdg-cell--pinned-left';
                       if (column.id === leftPinnedLastId) pinClass += ' osdg-cell--pinned-left-last';
-                      style.left = pinLeft;
+                      style.insetInlineStart = pinLeft;
+                      style['--osdg-pin-start'] = `${pinLeft}px`;
                     }
                     if (pinRight != null) {
                       pinClass = 'osdg-cell--pinned-right';
                       if (column.id === rightPinnedFirstId) pinClass += ' osdg-cell--pinned-right-first';
-                      style.right = pinRight;
+                      style.insetInlineEnd = pinRight;
+                      style['--osdg-pin-end'] = `${pinRight}px`;
                     }
                     return (
                       <td key={column.id} className={`osdg-cell ${pinClass}`} style={style} role="gridcell">
@@ -481,7 +489,9 @@ export function DataGrid<T>({
           {isEmpty && (
             emptyOverlay ?? (
               <div className="osdg-empty-overlay" role="status">
-                <span>{hasActiveFilters ? 'No matching rows found' : 'No rows to display'}</span>
+                <span>
+                  {hasActiveFilters ? state.labels.noMatchingRows : state.labels.noRows}
+                </span>
                 {hasActiveFilters && (
                   <button
                     type="button"
@@ -491,7 +501,7 @@ export function DataGrid<T>({
                       store.getState().setColumnFilters([]);
                     }}
                   >
-                    Clear filters
+                    {state.labels.clearFilters}
                   </button>
                 )}
               </div>

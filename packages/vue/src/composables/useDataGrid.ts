@@ -91,6 +91,15 @@ export function useDataGrid<T>(
         if (newOptions.grouping !== oldOptions?.grouping && newOptions.grouping !== undefined) {
           delta.grouping = newOptions.grouping;
         }
+        if (newOptions.csvDelimiter !== oldOptions?.csvDelimiter && newOptions.csvDelimiter !== undefined) {
+          delta.csvDelimiter = newOptions.csvDelimiter;
+        }
+        if (newOptions.labels !== oldOptions?.labels) {
+          delta.labels = newOptions.labels;
+        }
+        if (newOptions.dir !== oldOptions?.dir) {
+          delta.dir = newOptions.dir;
+        }
 
         if (Object.keys(delta).length > 0) {
           store.getState().syncOptions(delta);

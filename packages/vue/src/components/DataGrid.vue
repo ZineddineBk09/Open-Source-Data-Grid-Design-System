@@ -106,6 +106,9 @@ const gridOptions = computed(() => ({
   density: props.density,
   initialState: props.initialState,
   grouping: props.grouping,
+  csvDelimiter: props.csvDelimiter,
+  labels: props.labels,
+  dir: props.dir,
 }));
 
 const { store, state, processed, orderedColumns, rowHeight } = useDataGrid(
@@ -307,8 +310,14 @@ function cellPinStyle(colId: string, width: number) {
   };
   const left = pinOffsets.value[`left-${colId}`];
   const right = pinOffsets.value[`right-${colId}`];
-  if (left != null) style.left = `${left}px`;
-  if (right != null) style.right = `${right}px`;
+  if (left != null) {
+    style.insetInlineStart = `${left}px`;
+    style['--osdg-pin-start'] = `${left}px`;
+  }
+  if (right != null) {
+    style.insetInlineEnd = `${right}px`;
+    style['--osdg-pin-end'] = `${right}px`;
+  }
   return style;
 }
 
@@ -345,7 +354,7 @@ async function handleExport() {
     selectedIds.length > 0
       ? processed.value.flatData.filter((r, i) => selectedSet.has(s.getRowId(r, i)))
       : processed.value.flatData;
-  downloadCsv(exportToCsv(rows, orderedCols), 'grid-export.csv');
+  downloadCsv(exportToCsv(rows, orderedCols, { delimiter: s.csvDelimiter }), 'grid-export.csv');
 }
 
 function handleKeyDown(e: KeyboardEvent) {
@@ -441,6 +450,7 @@ function reorderColumn(targetColumnId: string) {
 <template>
   <div
     :class="['osdg-grid', dark ? 'osdg-grid--dark' : '', densityClass]"
+    :dir="state.dir"
     :style="{ height: typeof height === 'number' ? `${height}px` : height, ...gridThemeStyle }"
     role="grid"
     :aria-rowcount="processed.rowCount"
@@ -459,7 +469,7 @@ function reorderColumn(targetColumnId: string) {
             v-if="state.enableGlobalFilter"
             type="search"
             class="osdg-input"
-            placeholder="Search all columns..."
+            :placeholder="state.labels.searchPlaceholder"
             aria-label="Global search"
             :value="state.globalFilter"
             @input="store.getState().setGlobalFilter(($event.target as HTMLInputElement).value)"
@@ -471,22 +481,22 @@ function reorderColumn(targetColumnId: string) {
               class="osdg-btn osdg-btn--primary"
               @click="emit('batchCommit', store.getState().commitAllEdits())"
             >
-              Save ({{ pendingCount }})
+              {{ state.labels.save }} ({{ pendingCount }})
             </button>
             <button
               type="button"
               class="osdg-btn"
               @click="store.getState().discardAllEdits()"
             >
-              Discard
+              {{ state.labels.discard }}
             </button>
           </template>
           <template v-if="showUndoRedo">
             <button type="button" class="osdg-btn" :disabled="!canUndo" aria-label="Undo" @click="handleUndo">
-              ↶ Undo
+              {{ state.labels.undo }}
             </button>
             <button type="button" class="osdg-btn" :disabled="!canRedo" aria-label="Redo" @click="handleRedo">
-              ↷ Redo
+              {{ state.labels.redo }}
             </button>
           </template>
           <select
@@ -495,9 +505,9 @@ function reorderColumn(targetColumnId: string) {
             :value="state.density"
             @change="store.getState().setDensity(($event.target as HTMLSelectElement).value as Density)"
           >
-            <option value="compact">Compact</option>
-            <option value="default">Default</option>
-            <option value="comfortable">Comfortable</option>
+            <option value="compact">{{ state.labels.densityCompact }}</option>
+            <option value="default">{{ state.labels.densityDefault }}</option>
+            <option value="comfortable">{{ state.labels.densityComfortable }}</option>
           </select>
           <div v-if="showColumnChooser" class="osdg-menu-wrap">
             <button
@@ -507,7 +517,7 @@ function reorderColumn(targetColumnId: string) {
               :aria-expanded="chooserOpen"
               @click="chooserOpen = !chooserOpen"
             >
-              Columns
+              {{ state.labels.columns }}
             </button>
             <div v-if="chooserOpen" class="osdg-menu" role="menu" aria-label="Column visibility">
               <label v-for="col in state.columns" :key="col.id" class="osdg-menu-item">
@@ -525,12 +535,12 @@ function reorderColumn(targetColumnId: string) {
                 class="osdg-menu-item"
                 @click="store.getState().resetColumns(); chooserOpen = false"
               >
-                Reset columns
+                {{ state.labels.resetColumns }}
               </button>
             </div>
           </div>
           <button v-if="state.enableExport" type="button" class="osdg-btn osdg-btn--primary" @click="handleExport">
-            Export CSV
+            {{ state.labels.exportCsv }}
           </button>
         </slot>
       </div>
@@ -544,12 +554,12 @@ function reorderColumn(targetColumnId: string) {
     <div ref="scrollRef" class="osdg-table-wrapper" style="position: relative" @scroll="onScroll">
       <div v-if="isLoading || state.isLoading" class="osdg-loading-overlay" role="status" aria-live="polite">
         <div class="osdg-loading-spinner" />
-        Loading...
+        {{ state.labels.loading }}
       </div>
       <div v-else-if="(error ?? state.error) != null" class="osdg-error-overlay" role="alert">
         <slot name="error" :error="error ?? state.error">
           <span>{{ (error ?? state.error) instanceof Error ? ((error ?? state.error) as Error).message : String(error ?? state.error) }}</span>
-          <button type="button" class="osdg-btn" @click="emit('retry')">Retry</button>
+          <button type="button" class="osdg-btn" @click="emit('retry')">{{ state.labels.retry }}</button>
         </slot>
       </div>
       <table class="osdg-table" :style="{ width: `${tableWidth}px`, minWidth: '100%' }">
@@ -559,13 +569,13 @@ function reorderColumn(targetColumnId: string) {
             <th
               v-if="enableRowSelection"
               :class="['osdg-header-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
-              :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', left: hasDetailSlot ? '36px' : '0px' }"
+              :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', insetInlineStart: hasDetailSlot ? '36px' : '0px', '--osdg-pin-start': hasDetailSlot ? '36px' : '0px' }"
               role="columnheader"
             >
               <input
                 type="checkbox"
                 class="osdg-checkbox"
-                aria-label="Select all rows"
+                :aria-label="state.labels.selectAllRows"
                 :checked="
                   processed.rows.filter((r: RowModel<T>) => r.original != null).length > 0 &&
                   processed.rows.filter((r: RowModel<T>) => r.original != null).every((r) => state.rowSelection[r.id])
@@ -589,7 +599,7 @@ function reorderColumn(targetColumnId: string) {
             >
               <div style="display: flex; align-items: center; gap: 4px">
                 <span style="overflow: hidden; text-overflow: ellipsis">{{ col.header }}</span>
-                <span v-if="getSortDirection(col.id)" style="margin-left: 4px">
+                <span v-if="getSortDirection(col.id)" style="margin-inline-start: 4px">
                   {{ getSortDirection(col.id) === 'asc' ? '↑' : '↓' }}
                 </span>
                 <button
@@ -682,7 +692,7 @@ function reorderColumn(targetColumnId: string) {
                 height: `${rowHeight}px`,
                 position: 'absolute',
                 top: 0,
-                left: 0,
+                insetInlineStart: 0,
                 width: '100%',
                 transform: `translateY(${vItem.start}px)`,
               }"
@@ -697,14 +707,14 @@ function reorderColumn(targetColumnId: string) {
                   tabindex="0"
                   :aria-expanded="processed.rows[vItem.index].isExpanded !== false"
                   :colspan="columns.length + (enableRowSelection ? 1 : 0) + (hasDetailSlot ? 1 : 0)"
-                  :style="{ paddingLeft: `${12 + processed.rows[vItem.index].depth * 20}px`, cursor: 'pointer' }"
+                  :style="{ paddingInlineStart: `${12 + processed.rows[vItem.index].depth * 20}px`, cursor: 'pointer' }"
                   @click="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
                   @keydown.enter.prevent="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
                   @keydown.space.prevent="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
                 >
                   {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
                   {{ processed.rows[vItem.index].groupValue }}
-                  <span v-if="processed.rows[vItem.index].groupCount != null" style="margin-left: 8px; opacity: 0.7; font-weight: 400">
+                  <span v-if="processed.rows[vItem.index].groupCount != null" style="margin-inline-start: 8px; opacity: 0.7; font-weight: 400">
                     ({{ processed.rows[vItem.index].groupCount }})
                   </span>
                 </td>
@@ -724,7 +734,7 @@ function reorderColumn(targetColumnId: string) {
                 <td
                   v-if="enableRowSelection"
                   :class="['osdg-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
-                  :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', left: hasDetailSlot ? '36px' : '0px', textAlign: 'center' }"
+                  :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', insetInlineStart: hasDetailSlot ? '36px' : '0px', '--osdg-pin-start': hasDetailSlot ? '36px' : '0px', textAlign: 'center' }"
                   role="gridcell"
                 >
                 <input
@@ -754,7 +764,7 @@ function reorderColumn(targetColumnId: string) {
                 :aria-selected="(state.focusedCell?.rowIndex === vItem.index && state.focusedCell?.columnIndex === colIndex) || undefined"
                 :style="{
                   ...cellPinStyle(col.id, getColumnSize(col, state.columnSizing)),
-                  paddingLeft: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,
+                  paddingInlineStart: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,
                 }"
                 role="gridcell"
                 @click="handleFocusCell(vItem.index, colIndex, $event.shiftKey)"
@@ -821,7 +831,7 @@ function reorderColumn(targetColumnId: string) {
                 <template v-else>
                   <span
                     v-if="isTreeParent(processed.rows[vItem.index]) && colIndex === 0"
-                    style="margin-right: 8px; cursor: pointer"
+                    style="margin-inline-end: 8px; cursor: pointer"
                     @click.stop="store.getState().toggleTreeRowExpanded(processed.rows[vItem.index].id)"
                   >
                     {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
@@ -847,7 +857,7 @@ function reorderColumn(targetColumnId: string) {
               :style="{
                 position: 'absolute',
                 top: 0,
-                left: 0,
+                insetInlineStart: 0,
                 width: '100%',
                 transform: `translateY(${vItem.start + rowHeight}px)`,
               }"
@@ -867,7 +877,7 @@ function reorderColumn(targetColumnId: string) {
             <td
               v-if="enableRowSelection"
               :class="['osdg-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
-              :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', left: hasDetailSlot ? '36px' : '0px' }"
+              :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', insetInlineStart: hasDetailSlot ? '36px' : '0px', '--osdg-pin-start': hasDetailSlot ? '36px' : '0px' }"
             />
             <td
               v-for="col in columns"
@@ -885,14 +895,14 @@ function reorderColumn(targetColumnId: string) {
       </table>
       <div v-if="isEmpty" class="osdg-empty-overlay" role="status">
         <slot name="empty">
-          <span>{{ hasActiveFilters ? 'No matching rows found' : 'No rows to display' }}</span>
+          <span>{{ hasActiveFilters ? state.labels.noMatchingRows : state.labels.noRows }}</span>
           <button
             v-if="hasActiveFilters"
             type="button"
             class="osdg-btn"
             @click="store.getState().setGlobalFilter(''); store.getState().setColumnFilters([])"
           >
-            Clear filters
+            {{ state.labels.clearFilters }}
           </button>
         </slot>
       </div>
@@ -905,6 +915,7 @@ function reorderColumn(targetColumnId: string) {
       :page-size="state.pagination.pageSize"
       :page-count="processed.pageCount"
       :row-count="processed.rowCount"
+      :labels="state.labels"
     />
   </div>
 </template>

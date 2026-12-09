@@ -4,8 +4,8 @@ import { getColumnSize } from '@zineddinebk/grid-core';
 import { useColumnResize } from '../hooks/useColumnResize';
 
 function SortIndicator({ direction }: { direction: 'asc' | 'desc' | false }) {
-  if (!direction) return <span style={{ opacity: 0.3, marginLeft: 4 }}>↕</span>;
-  return <span style={{ marginLeft: 4 }}>{direction === 'asc' ? '↑' : '↓'}</span>;
+  if (!direction) return <span style={{ opacity: 0.3, marginInlineStart: 4 }}>↕</span>;
+  return <span style={{ marginInlineStart: 4 }}>{direction === 'asc' ? '↑' : '↓'}</span>;
 }
 
 interface HeaderCellProps<T> {
@@ -59,9 +59,19 @@ function HeaderCell<T>({
   });
 
   const sortable = column.enableSorting !== false;
-  const style: React.CSSProperties = { width, minWidth: width, maxWidth: width };
-  if (pinLeft != null) style.left = pinLeft;
-  if (pinRight != null) style.right = pinRight;
+  const style: React.CSSProperties & Record<string, string | number> = {
+    width,
+    minWidth: width,
+    maxWidth: width,
+  };
+  if (pinLeft != null) {
+    style.insetInlineStart = pinLeft;
+    style['--osdg-pin-start'] = `${pinLeft}px`;
+  }
+  if (pinRight != null) {
+    style.insetInlineEnd = pinRight;
+    style['--osdg-pin-end'] = `${pinRight}px`;
+  }
 
   return (
     <th
@@ -257,7 +267,13 @@ export function GridHeader<T>({
         {enableRowSelection && (
           <th
             className={`osdg-header-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
-            style={{ width: 48, minWidth: 48, maxWidth: 48, left: enableDetailPanel ? 36 : 0 }}
+            style={{
+              width: 48,
+              minWidth: 48,
+              maxWidth: 48,
+              insetInlineStart: enableDetailPanel ? 36 : 0,
+              '--osdg-pin-start': enableDetailPanel ? '36px' : '0px',
+            } as React.CSSProperties}
             role="columnheader"
           >
             <input
@@ -265,7 +281,7 @@ export function GridHeader<T>({
               className="osdg-checkbox"
               checked={allSelected}
               onChange={onToggleSelectAll}
-              aria-label="Select all rows"
+              aria-label={store.getState().labels.selectAllRows}
             />
           </th>
         )}

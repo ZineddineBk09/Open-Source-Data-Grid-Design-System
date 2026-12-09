@@ -587,4 +587,26 @@ describe('tree data, selectors, filters, and comparators', () => {
       { rowId: '1', columnId: 'salary', previousValue: 120000, nextValue: 150000, error: undefined },
     ]);
   });
+
+  it('resolves custom i18n labels, dir, and supports custom CSV delimiter', () => {
+    const store = createGridStore({
+      data,
+      columns,
+      getRowId: (r) => r.id,
+      csvDelimiter: ';',
+      dir: 'rtl',
+      labels: { exportCsv: 'Exporter CSV', pageOf: 'Page {page}/{total}' },
+    });
+
+    expect(store.getState().dir).toBe('rtl');
+    expect(store.getState().csvDelimiter).toBe(';');
+    expect(store.getState().labels.exportCsv).toBe('Exporter CSV');
+    expect(store.getState().labels.pageOf).toBe('Page {page}/{total}');
+    expect(store.getState().labels.noRows).toBe('No rows to display');
+
+    const csv = exportToCsv(data.slice(0, 1), columns.slice(0, 2), {
+      delimiter: store.getState().csvDelimiter,
+    });
+    expect(csv).toBe('Name;Department\nAlice;Engineering');
+  });
 });

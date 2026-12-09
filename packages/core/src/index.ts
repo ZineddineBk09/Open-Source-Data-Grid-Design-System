@@ -11,5 +11,6 @@ export * from './virtual';
 export * from './export/csv';
 export * from './clipboard';
 export * from './keyboard';
+export * from './i18n';
 export * from './history/editHistory';
 export * from './utils';

@@ -27,20 +27,24 @@ export function GridPagination<T>({ store, pageCount: propPageCount, rowCount: p
   const start = safePageIndex * safePageSize + 1;
   const end = Math.min((safePageIndex + 1) * safePageSize, rowCount);
 
+  const pageText = state.labels.pageOf
+    .replace('{page}', String(safePageIndex + 1))
+    .replace('{total}', String(pageCount));
+
   return (
     <div className="osdg-pagination" role="navigation" aria-label="Pagination">
       <span>
-        {rowCount > 0 ? `${start}–${end} of ${rowCount}` : 'No rows'}
+        {rowCount > 0 ? `${start}–${end} of ${rowCount}` : state.labels.noRows}
       </span>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          Rows per page:
+          {state.labels.rowsPerPage}
           <select
             className="osdg-input"
             value={safePageSize}
             onChange={(e) => state.setPageSize(Number(e.target.value))}
-            aria-label="Rows per page"
+            aria-label={state.labels.rowsPerPage.replace(/[:：]\s*$/, '')}
           >
             {[10, 25, 50, 100].map((size) => (
               <option key={size} value={size}>
@@ -55,7 +59,7 @@ export function GridPagination<T>({ store, pageCount: propPageCount, rowCount: p
           className="osdg-btn"
           disabled={safePageIndex === 0}
           onClick={() => state.setPageIndex(0)}
-          aria-label="First page"
+          aria-label={state.labels.firstPage}
         >
           «
         </button>
@@ -64,19 +68,17 @@ export function GridPagination<T>({ store, pageCount: propPageCount, rowCount: p
           className="osdg-btn"
           disabled={safePageIndex === 0}
           onClick={() => state.setPageIndex(safePageIndex - 1)}
-          aria-label="Previous page"
+          aria-label={state.labels.previousPage}
         >
           ‹
         </button>
-        <span>
-          Page {safePageIndex + 1} of {pageCount}
-        </span>
+        <span>{pageText}</span>
         <button
           type="button"
           className="osdg-btn"
           disabled={safePageIndex >= pageCount - 1}
           onClick={() => state.setPageIndex(safePageIndex + 1)}
-          aria-label="Next page"
+          aria-label={state.labels.nextPage}
         >
           ›
         </button>
@@ -85,7 +87,7 @@ export function GridPagination<T>({ store, pageCount: propPageCount, rowCount: p
           className="osdg-btn"
           disabled={safePageIndex >= pageCount - 1}
           onClick={() => state.setPageIndex(pageCount - 1)}
-          aria-label="Last page"
+          aria-label={state.labels.lastPage}
         >
           »
         </button>

@@ -82,6 +82,15 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
     if (prev.grouping !== options.grouping && options.grouping !== undefined) {
       delta.grouping = options.grouping;
     }
+    if (prev.csvDelimiter !== options.csvDelimiter && options.csvDelimiter !== undefined) {
+      delta.csvDelimiter = options.csvDelimiter;
+    }
+    if (prev.labels !== options.labels) {
+      delta.labels = options.labels;
+    }
+    if (prev.dir !== options.dir) {
+      delta.dir = options.dir;
+    }
 
     if (Object.keys(delta).length > 0) {
       store.getState().syncOptions(delta);

@@ -284,7 +284,7 @@ describe('DataGrid', () => {
     );
     const selTh = container.querySelector('thead th');
     expect(selTh).toHaveClass('osdg-cell--pinned-left');
-    expect(selTh).toHaveStyle({ left: '0px' });
+    expect((selTh as HTMLElement).style.getPropertyValue('--osdg-pin-start')).toBe('0px');
   });
 
   it('delegates CSV export to onExport hook with active query in server-side mode', () => {
@@ -489,5 +489,44 @@ describe('DataGrid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move left' }));
     const headers = screen.getAllByRole('columnheader');
     expect(headers[0]).toHaveTextContent(/Email/);
+  });
+
+  it('applies custom i18n labels, dir="rtl", and csvDelimiter in React DataGrid', () => {
+    const data = generateEmployees(2);
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    let exportedBlob: Blob | undefined;
+    URL.createObjectURL = vi.fn((blob: Blob | MediaSource) => {
+      exportedBlob = blob as Blob;
+      return 'blob:mock-i18n';
+    });
+    URL.revokeObjectURL = vi.fn();
+
+    render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns.slice(0, 2)}
+        getRowId={(r) => r.id}
+        dir="rtl"
+        csvDelimiter=";"
+        labels={{
+          searchPlaceholder: 'Rechercher...',
+          exportCsv: 'Exporter CSV',
+          pageOf: 'Page {page} sur {total}',
+        }}
+        height={300}
+      />,
+    );
+
+    const grid = screen.getByRole('grid');
+    expect(grid).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByPlaceholderText('Rechercher...')).toBeInTheDocument();
+    expect(screen.getByText('Page 1 sur 1')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter CSV' }));
+    expect(exportedBlob).toBeDefined();
+
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
   });
 });
