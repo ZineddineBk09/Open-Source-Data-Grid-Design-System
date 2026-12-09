@@ -222,6 +222,7 @@ export function DataGrid<T>({
         (toolbar ?? (
           <GridToolbar
             store={store}
+            flatData={processed.flatData}
             showColumnFilters={showColumnFilters}
             onUndo={handleUndo}
             onRedo={handleRedo}

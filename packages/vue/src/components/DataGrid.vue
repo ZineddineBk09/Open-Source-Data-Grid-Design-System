@@ -9,7 +9,6 @@ import {
   getVirtualItems,
   exportToCsv,
   downloadCsv,
-  getSelectedRows,
   themeToCssVars,
   defaultDarkTheme,
   isEditableElement,
@@ -81,6 +80,7 @@ const gridOptions = computed(() => ({
   enableGrouping: props.enableGrouping,
   enableGlobalFilter: props.enableGlobalFilter,
   enableExport: props.enableExport,
+  onExport: props.onExport,
   manualPagination: props.manualPagination,
   manualSorting: props.manualSorting,
   manualFiltering: props.manualFiltering,
@@ -267,11 +267,32 @@ function isTreeParent(row: RowModel<T>) {
   return row.type === 'group' && row.original != null;
 }
 
-function handleExport() {
+async function handleExport() {
   const s = store.getState();
-  const selected = getSelectedRows(s);
-  const rows = selected.length > 0 ? selected : s.data;
-  downloadCsv(exportToCsv(rows, s.columns), 'grid-export.csv');
+  const orderedCols = orderedColumns.value.all;
+  const selectedIds = Object.entries(s.rowSelection)
+    .filter(([, v]) => v)
+    .map(([id]) => id);
+
+  if (s.onExport) {
+    await s.onExport({
+      sorting: s.sorting,
+      columnFilters: s.columnFilters,
+      globalFilter: s.globalFilter,
+      selectedRowIds: selectedIds,
+      columnIds: orderedCols
+        .filter((c) => c.enableExport !== false)
+        .map((c) => c.id),
+    });
+    return;
+  }
+
+  const selectedSet = new Set(selectedIds);
+  const rows =
+    selectedIds.length > 0
+      ? processed.value.flatData.filter((r, i) => selectedSet.has(s.getRowId(r, i)))
+      : processed.value.flatData;
+  downloadCsv(exportToCsv(rows, orderedCols), 'grid-export.csv');
 }
 
 function handleKeyDown(e: KeyboardEvent) {

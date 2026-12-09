@@ -286,4 +286,27 @@ describe('DataGrid', () => {
     expect(selTh).toHaveClass('osdg-cell--pinned-left');
     expect(selTh).toHaveStyle({ left: '0px' });
   });
+
+  it('delegates CSV export to onExport hook with active query in server-side mode', () => {
+    const data = generateEmployees(5);
+    const onExport = vi.fn();
+    render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns}
+        getRowId={(r) => r.id}
+        initialState={{ globalFilter: 'Alice', sorting: [{ id: 'salary', desc: true }] }}
+        onExport={onExport}
+        height={300}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /export csv/i }));
+    expect(onExport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        globalFilter: 'Alice',
+        sorting: [{ id: 'salary', desc: true }],
+      }),
+    );
+  });
 });

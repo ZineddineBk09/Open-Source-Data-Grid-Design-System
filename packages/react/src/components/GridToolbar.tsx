@@ -1,10 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import type { GridStore, Density } from '@zineddinebk/grid-core';
-import { downloadCsv, exportToCsv, getSelectedRows } from '@zineddinebk/grid-core';
+import {
+  downloadCsv,
+  exportToCsv,
+  getOrderedColumns,
+  processGridData,
+} from '@zineddinebk/grid-core';
 import { ColumnFilterBar } from './ColumnFilterBar';
 
 interface GridToolbarProps<T> {
   store: { getState: () => GridStore<T>; subscribe: (fn: () => void) => () => void };
+  flatData?: T[];
   className?: string;
   showExport?: boolean;
   showGlobalFilter?: boolean;
@@ -17,6 +23,7 @@ interface GridToolbarProps<T> {
 
 export function GridToolbar<T>({
   store,
+  flatData,
   className = '',
   showExport = true,
   showGlobalFilter = true,
@@ -92,11 +99,33 @@ export function GridToolbar<T>({
           <button
             type="button"
             className="osdg-btn osdg-btn--primary"
-            onClick={() => {
+            onClick={async () => {
               const s = store.getState();
-              const selected = getSelectedRows(s);
-              const rows = selected.length > 0 ? selected : s.data;
-              const csv = exportToCsv(rows, s.columns);
+              const orderedCols = getOrderedColumns(s).all;
+              const selectedIds = Object.entries(s.rowSelection)
+                .filter(([, v]) => v)
+                .map(([id]) => id);
+
+              if (s.onExport) {
+                await s.onExport({
+                  sorting: s.sorting,
+                  columnFilters: s.columnFilters,
+                  globalFilter: s.globalFilter,
+                  selectedRowIds: selectedIds,
+                  columnIds: orderedCols
+                    .filter((c) => c.enableExport !== false)
+                    .map((c) => c.id),
+                });
+                return;
+              }
+
+              const processedRows = flatData ?? processGridData(s).flatData;
+              const selectedSet = new Set(selectedIds);
+              const rows =
+                selectedIds.length > 0
+                  ? processedRows.filter((r, i) => selectedSet.has(s.getRowId(r, i)))
+                  : processedRows;
+              const csv = exportToCsv(rows, orderedCols);
               downloadCsv(csv, 'grid-export.csv');
             }}
           >

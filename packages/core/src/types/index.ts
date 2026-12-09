@@ -52,6 +52,7 @@ export interface ColumnDef<T> {
   enableEditing?: boolean;
   isCellEditable?: (ctx: CellContext<T>) => boolean;
   enableExport?: boolean;
+  formatCsvCell?: (ctx: CellContext<T>) => string;
   enableHiding?: boolean;
   pin?: 'left' | 'right';
   cell?: (ctx: CellContext<T>) => unknown;
@@ -81,6 +82,14 @@ export interface FocusedCell {
   columnIndex: number;
 }
 
+export interface ExportQuery {
+  sorting: SortingState[];
+  columnFilters: ColumnFilter[];
+  globalFilter: string;
+  selectedRowIds: string[];
+  columnIds: string[];
+}
+
 export interface GridOptions<T> {
   data: T[];
   columns: ColumnDef<T>[];
@@ -91,6 +100,7 @@ export interface GridOptions<T> {
   enableGrouping?: boolean;
   enableGlobalFilter?: boolean;
   enableExport?: boolean;
+  onExport?: (query: ExportQuery) => void | Promise<void>;
   error?: unknown;
   onError?: (error: unknown, context?: string) => void;
   manualPagination?: boolean;
@@ -130,6 +140,7 @@ export interface GridState<T> {
   enableGrouping: boolean;
   enableGlobalFilter: boolean;
   enableExport: boolean;
+  onExport?: (query: ExportQuery) => void | Promise<void>;
   enableTreeData: boolean;
   manualPagination: boolean;
   manualSorting: boolean;

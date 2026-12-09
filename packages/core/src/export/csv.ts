@@ -23,15 +23,48 @@ export function exportToCsv<T>(
     .map((c) => escapeCsvValue(c.header, { sanitizeFormula, delimiter }))
     .join(delimiter);
   const body = rows
-    .map((row) =>
+    .map((row, rowIndex) =>
       exportColumns
-        .map((col) => escapeCsvValue(getCellValue(row, col), { sanitizeFormula, delimiter }))
+        .map((col) => {
+          const rawValue = getCellValue(row, col);
+          const cellVal = col.formatCsvCell
+            ? col.formatCsvCell({
+                row,
+                rowIndex,
+                columnId: col.id,
+                value: rawValue,
+                getValue: () => rawValue,
+              })
+            : rawValue;
+          return escapeCsvValue(cellVal, { sanitizeFormula, delimiter });
+        })
         .join(delimiter),
     )
     .join('\n');
 
   const csv = `${header}\n${body}`;
   return includeBom ? `\uFEFF${csv}` : csv;
+}
+
+export function exportToJson<T>(rows: T[], columns: ColumnDef<T>[]): string {
+  const exportColumns = columns.filter((c) => c.id !== '__selection__' && c.enableExport !== false);
+  const records = rows.map((row, rowIndex) => {
+    const out: Record<string, unknown> = {};
+    for (const col of exportColumns) {
+      const rawValue = getCellValue(row, col);
+      out[col.id] = col.formatCsvCell
+        ? col.formatCsvCell({
+            row,
+            rowIndex,
+            columnId: col.id,
+            value: rawValue,
+            getValue: () => rawValue,
+          })
+        : rawValue;
+    }
+    return out;
+  });
+  return JSON.stringify(records, null, 2);
 }
 
 export function downloadCsv(

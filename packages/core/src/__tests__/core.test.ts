@@ -5,7 +5,7 @@ import { applyGrouping, buildGroupKey } from '../pipeline/group';
 import { applyPagination, toggleSelectionRange } from '../pipeline/paginate';
 import { flattenTreeData } from '../pipeline/tree';
 import { getVirtualRange, getVirtualItems } from '../virtual';
-import { exportToCsv } from '../export/csv';
+import { exportToCsv, exportToJson } from '../export/csv';
 import { createEditHistory, pushEdit, undoEdit, redoEdit } from '../history/editHistory';
 import { getKeyboardCommand, moveFocus } from '../keyboard';
 import { compareValues } from '../utils';
@@ -208,6 +208,18 @@ describe('exportToCsv', () => {
     expect(csv).not.toContain('Salary');
     expect(csv).not.toContain('120000');
     expect(csv).toContain('Name,Department,Status');
+  });
+
+  it('supports formatCsvCell and exportToJson', () => {
+    const formattedCols = columns.map((c) =>
+      c.id === 'salary'
+        ? { ...c, formatCsvCell: ({ value }: { value: unknown }) => `$${value}` }
+        : c,
+    );
+    const csv = exportToCsv(data.slice(0, 1), formattedCols);
+    expect(csv).toContain('$120000');
+    const json = JSON.parse(exportToJson(data.slice(0, 1), formattedCols));
+    expect(json[0].salary).toBe('$120000');
   });
 });
 
