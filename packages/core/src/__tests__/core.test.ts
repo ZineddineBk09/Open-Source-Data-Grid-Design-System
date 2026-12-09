@@ -8,7 +8,7 @@ import { getVirtualRange, getVirtualItems, MAX_VIRTUAL_SCROLL_HEIGHT } from '../
 import { exportToCsv, exportToJson } from '../export/csv';
 import { createEditHistory, pushEdit, undoEdit, redoEdit } from '../history/editHistory';
 import { getKeyboardCommand, moveFocus } from '../keyboard';
-import { compareValues } from '../utils';
+import { compareValues, isEditableElement } from '../utils';
 import {
   createGridStore,
   createGridPipeline,
@@ -608,5 +608,17 @@ describe('tree data, selectors, filters, and comparators', () => {
       delimiter: store.getState().csvDelimiter,
     });
     expect(csv).toBe('Name;Department\nAlice;Engineering');
+  });
+
+  it('safely handles isEditableElement in Node/SSR when HTMLElement is undefined', () => {
+    const orig = globalThis.HTMLElement;
+    // @ts-expect-error simulate Node runtime without HTMLElement
+    delete globalThis.HTMLElement;
+    try {
+      expect(isEditableElement(null)).toBe(false);
+      expect(isEditableElement({} as EventTarget)).toBe(false);
+    } finally {
+      globalThis.HTMLElement = orig;
+    }
   });
 });

@@ -529,4 +529,21 @@ describe('DataGrid', () => {
     URL.createObjectURL = originalCreateObjectURL;
     URL.revokeObjectURL = originalRevokeObjectURL;
   });
+
+  it('renders initial virtual rows cleanly during React SSR via renderToString', async () => {
+    const { renderToString } = await import('react-dom/server');
+    const data = generateEmployees(5);
+    const html = renderToString(
+      <DataGrid
+        data={data}
+        columns={employeeColumns.slice(0, 3)}
+        getRowId={(r) => r.id}
+        height={400}
+      />,
+    );
+
+    expect(html).toContain('role="grid"');
+    expect(html).toContain(data[0].name);
+    expect(html).toContain(data[2].name);
+  });
 });
