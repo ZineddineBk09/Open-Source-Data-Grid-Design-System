@@ -4,8 +4,9 @@ A headless, enterprise-grade data grid component library for **React** and **Vue
 
 [![CI](https://github.com/ZineddineBk09/Open-Source-Data-Grid-Design-System/actions/workflows/ci.yml/badge.svg)](https://github.com/ZineddineBk09/Open-Source-Data-Grid-Design-System/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@zineddinebk/grid-react?label=npm)](https://www.npmjs.com/package/@zineddinebk/grid-react)
+[![Storybook Live Preview](https://img.shields.io/badge/Storybook-Live%20Preview-FF4785?logo=storybook&logoColor=white)](https://osdg-storybook.netlify.app)
 
-**Live demo:** [GitHub Pages](https://zineddinebk09.github.io/Open-Source-Data-Grid-Design-System/) · **Storybook:** [Component docs](https://zineddinebk09.github.io/Open-Source-Data-Grid-Design-System/storybook/) · **Source:** [GitHub](https://github.com/ZineddineBk09/Open-Source-Data-Grid-Design-System)
+**Live demo:** [GitHub Pages](https://zineddinebk09.github.io/Open-Source-Data-Grid-Design-System/) · **Storybook (Netlify):** [Live component preview](https://osdg-storybook.netlify.app) · **Source:** [GitHub](https://github.com/ZineddineBk09/Open-Source-Data-Grid-Design-System)
 
 ## npm packages
 
@@ -213,6 +214,12 @@ Push to `main` triggers `.github/workflows/deploy-demo.yml`, which builds the de
 3. Live at `https://zineddinebk09.github.io/Open-Source-Data-Grid-Design-System/`
 
 See [DEPLOY.md](./DEPLOY.md) for full publish steps including git commands.
+
+### Storybook Preview on Netlify
+
+Storybook is also configured for Netlify via [`netlify.toml`](./netlify.toml) (`STORYBOOK_BASE_PATH=/ pnpm --filter @osdg/storybook build-storybook`, publishing `apps/storybook/storybook-static`):
+
+- **Live URL:** [https://osdg-storybook.netlify.app](https://osdg-storybook.netlify.app)
 
 ## Publishing to npm
 

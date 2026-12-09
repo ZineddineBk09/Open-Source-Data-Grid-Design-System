@@ -1,0 +1,14 @@
+"$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+[build]
+  command = "pnpm build && STORYBOOK_BASE_PATH=/ pnpm --filter @osdg/storybook build-storybook"
+  publish = "apps/storybook/storybook-static"
+
+[build.environment]
+  NODE_VERSION = "22"
+  STORYBOOK_BASE_PATH = "/"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
