@@ -16,9 +16,7 @@ const config: StorybookConfig = {
   },
   async viteFinal(config) {
     return mergeConfig(config, {
-      base:
-        process.env.STORYBOOK_BASE_PATH ??
-        (process.env.NETLIFY ? '/' : '/Open-Source-Data-Grid-Design-System/storybook/'),
+      base: '/Open-Source-Data-Grid-Design-System/storybook/',
       plugins: [vue()],
       resolve: {
         alias: {
