@@ -43,6 +43,11 @@ export function getColumnSize<T>(column: ColumnDef<T>, sizing: Record<string, nu
   return sizing[column.id] ?? column.size ?? 150;
 }
 
+const DEFAULT_COLLATOR = new Intl.Collator(undefined, {
+  numeric: true,
+  sensitivity: 'base',
+});
+
 export function compareValues(a: unknown, b: unknown): number {
   if (a == null && b == null) return 0;
   if (a == null) return -1;
@@ -56,7 +61,7 @@ export function compareValues(a: unknown, b: unknown): number {
     return a.getTime() - b.getTime();
   }
 
-  return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+  return DEFAULT_COLLATOR.compare(String(a), String(b));
 }
 
 const CSV_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;

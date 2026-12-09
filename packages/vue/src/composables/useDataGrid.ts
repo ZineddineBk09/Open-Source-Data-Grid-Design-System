@@ -1,7 +1,7 @@
 import { ref, watch, onUnmounted, computed, type Ref, type ComputedRef } from 'vue';
 import {
   createGridStore,
-  processGridData,
+  createGridPipeline,
   getOrderedColumns,
   DENSITY_ROW_HEIGHT,
   type GridOptions,
@@ -96,7 +96,8 @@ export function useDataGrid<T>(
 
   onUnmounted(() => unsubscribe());
 
-  const processed = computed(() => processGridData(state.value as GridState<T>));
+  const runPipeline = createGridPipeline<T>();
+  const processed = computed(() => runPipeline(state.value as GridState<T>));
   const orderedColumns = computed(() => getOrderedColumns(state.value as GridState<T>));
   const rowHeight = computed(() => DENSITY_ROW_HEIGHT[state.value.density]);
 

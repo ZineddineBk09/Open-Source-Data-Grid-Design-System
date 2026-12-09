@@ -11,6 +11,7 @@ import { getKeyboardCommand, moveFocus } from '../keyboard';
 import { compareValues } from '../utils';
 import {
   createGridStore,
+  createGridPipeline,
   processGridData,
   getOrderedColumns,
   getSelectedRows,
@@ -378,5 +379,25 @@ describe('tree data, selectors, filters, and comparators', () => {
     const range = toggleSelectionRange({}, ['a', 'b', 'c', 'd'], 'c', 'a');
     expect(range).toEqual({ a: true, b: true, c: true });
     expect(toggleSelectionRange({ a: true }, ['a', 'b'], 'a', 'missing')).toEqual({ a: true });
+  });
+
+  it('createGridPipeline caches stage outputs across unrelated UI state changes', () => {
+    const store = createGridStore({ data, columns, getRowId: (r) => r.id });
+    const pipeline = createGridPipeline<Employee>();
+    const first = pipeline(store.getState());
+
+    store.getState().setFocusedCell({ rowIndex: 1, columnIndex: 2 });
+    store.getState().toggleRowSelection('1');
+    store.getState().setColumnSizing('name', 220);
+
+    const second = pipeline(store.getState());
+    expect(second).toBe(first);
+    expect(second.rows).toBe(first.rows);
+    expect(second.flatData).toBe(first.flatData);
+
+    store.getState().setGlobalFilter('Alice');
+    const third = pipeline(store.getState());
+    expect(third).not.toBe(first);
+    expect(third.flatData).toHaveLength(1);
   });
 });

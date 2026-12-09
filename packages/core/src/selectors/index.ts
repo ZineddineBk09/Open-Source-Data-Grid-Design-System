@@ -104,6 +104,158 @@ export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> 
   };
 }
 
+export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridResult<T> {
+  let prevData: T[] | undefined;
+  let prevColumns: GridState<T>['columns'] | undefined;
+  let prevFilters: GridState<T>['columnFilters'] | undefined;
+  let prevGlobalFilter: string | undefined;
+  let prevManualFiltering: boolean | undefined;
+  let cachedFiltered: T[] = [];
+
+  let prevSorting: GridState<T>['sorting'] | undefined;
+  let prevManualSorting: boolean | undefined;
+  let prevFilteredForSort: T[] | undefined;
+  let prevColsForSort: GridState<T>['columns'] | undefined;
+  let cachedSorted: T[] = [];
+
+  let prevSortedForRows: T[] | undefined;
+  let prevColsForRows: GridState<T>['columns'] | undefined;
+  let prevEnableTree: boolean | undefined;
+  let prevGetSubRows: GridState<T>['getSubRows'] | undefined;
+  let prevExpandedTree: GridState<T>['expandedTreeRows'] | undefined;
+  let prevEnableGrouping: boolean | undefined;
+  let prevGrouping: GridState<T>['grouping'] | undefined;
+  let prevExpandedGroups: GridState<T>['expandedGroups'] | undefined;
+  let prevGetRowId: GridState<T>['getRowId'] | undefined;
+  let cachedRows: RowModel<T>[] = [];
+  let cachedRowMap = new Map<string, T>();
+
+  let prevRowsForPage: RowModel<T>[] | undefined;
+  let prevPagination: GridState<T>['pagination'] | undefined;
+  let prevManualPagination: boolean | undefined;
+  let prevPageCount: number | undefined;
+  let cachedResult: ProcessedGridResult<T> | undefined;
+
+  return (state: GridState<T>): ProcessedGridResult<T> => {
+    const filterChanged =
+      state.data !== prevData ||
+      state.columns !== prevColumns ||
+      state.columnFilters !== prevFilters ||
+      state.globalFilter !== prevGlobalFilter ||
+      state.manualFiltering !== prevManualFiltering;
+
+    if (filterChanged) {
+      prevData = state.data;
+      prevColumns = state.columns;
+      prevFilters = state.columnFilters;
+      prevGlobalFilter = state.globalFilter;
+      prevManualFiltering = state.manualFiltering;
+      cachedFiltered = state.manualFiltering
+        ? state.data
+        : applyFilters(state.data, state.columns, state.columnFilters, state.globalFilter);
+    }
+
+    const sortChanged =
+      cachedFiltered !== prevFilteredForSort ||
+      state.columns !== prevColsForSort ||
+      state.sorting !== prevSorting ||
+      state.manualSorting !== prevManualSorting;
+
+    if (sortChanged) {
+      prevFilteredForSort = cachedFiltered;
+      prevColsForSort = state.columns;
+      prevSorting = state.sorting;
+      prevManualSorting = state.manualSorting;
+      cachedSorted = state.manualSorting
+        ? cachedFiltered
+        : applySorting(cachedFiltered, state.columns, state.sorting);
+    }
+
+    const rowModelChanged =
+      cachedSorted !== prevSortedForRows ||
+      state.columns !== prevColsForRows ||
+      state.enableTreeData !== prevEnableTree ||
+      state.getSubRows !== prevGetSubRows ||
+      state.expandedTreeRows !== prevExpandedTree ||
+      state.enableGrouping !== prevEnableGrouping ||
+      state.grouping !== prevGrouping ||
+      state.expandedGroups !== prevExpandedGroups ||
+      state.getRowId !== prevGetRowId;
+
+    if (rowModelChanged) {
+      prevSortedForRows = cachedSorted;
+      prevColsForRows = state.columns;
+      prevEnableTree = state.enableTreeData;
+      prevGetSubRows = state.getSubRows;
+      prevExpandedTree = state.expandedTreeRows;
+      prevEnableGrouping = state.enableGrouping;
+      prevGrouping = state.grouping;
+      prevExpandedGroups = state.expandedGroups;
+      prevGetRowId = state.getRowId;
+
+      if (state.enableTreeData && state.getSubRows) {
+        cachedRows = flattenTreeData(cachedSorted, {
+          getSubRows: state.getSubRows,
+          getRowId: state.getRowId,
+          expandedRows: state.expandedTreeRows,
+        });
+      } else if (state.enableGrouping && state.grouping.length > 0) {
+        cachedRows = applyGrouping(
+          cachedSorted,
+          state.columns,
+          state.grouping,
+          state.expandedGroups,
+          state.getRowId,
+        );
+      } else {
+        cachedRows = cachedSorted.map((row, index) => ({
+          id: state.getRowId(row, index),
+          type: 'data' as const,
+          original: row,
+          depth: 0,
+        }));
+      }
+
+      cachedRowMap = buildRowMap(cachedRows);
+    }
+
+    const pageChanged =
+      !cachedResult ||
+      cachedRows !== prevRowsForPage ||
+      state.pagination !== prevPagination ||
+      state.manualPagination !== prevManualPagination ||
+      state.pageCount !== prevPageCount;
+
+    if (pageChanged) {
+      prevRowsForPage = cachedRows;
+      prevPagination = state.pagination;
+      prevManualPagination = state.manualPagination;
+      prevPageCount = state.pageCount;
+
+      if (!state.manualPagination) {
+        const paginated = applyPagination(cachedRows, state.pagination);
+        cachedResult = {
+          rows: paginated.rows,
+          flatData: cachedSorted,
+          rowMap: cachedRowMap,
+          pageCount: paginated.pageCount,
+          rowCount: paginated.rowCount,
+        };
+      } else {
+        cachedResult = {
+          rows: cachedRows,
+          flatData: cachedSorted,
+          rowMap: cachedRowMap,
+          pageCount: state.pageCount ?? 1,
+          rowCount: cachedSorted.length,
+        };
+      }
+    }
+
+    return cachedResult!;
+  };
+}
+
 export function getVisibleRows<T>(state: GridState<T>): RowModel<T>[] {
   return processGridData(state).rows;
 }

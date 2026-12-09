@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import {
   createGridStore,
-  processGridData,
+  createGridPipeline,
   getOrderedColumns,
   DENSITY_ROW_HEIGHT,
   type GridOptions,
@@ -12,9 +12,13 @@ import {
 export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStoreInstance<T>) {
   const storeRef = useRef<GridStoreInstance<T> | null>(externalStore ?? null);
   const optionsRef = useRef(options);
+  const pipelineRef = useRef<ReturnType<typeof createGridPipeline<T>> | null>(null);
 
   if (!storeRef.current) {
     storeRef.current = externalStore ?? createGridStore(options);
+  }
+  if (!pipelineRef.current) {
+    pipelineRef.current = createGridPipeline<T>();
   }
 
   useEffect(() => {
@@ -88,8 +92,16 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
 
   const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  const processed = useMemo(() => processGridData(state), [state]);
-  const orderedColumns = useMemo(() => getOrderedColumns(state), [state]);
+  const processed = useMemo(() => pipelineRef.current!(state), [state]);
+  const orderedColumns = useMemo(
+    () =>
+      getOrderedColumns({
+        columns: state.columns,
+        columnOrder: state.columnOrder,
+        columnPinning: state.columnPinning,
+      } as typeof state),
+    [state.columns, state.columnOrder, state.columnPinning],
+  );
   const rowHeight = DENSITY_ROW_HEIGHT[state.density];
 
   return {

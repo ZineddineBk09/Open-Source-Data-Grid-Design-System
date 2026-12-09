@@ -11,6 +11,7 @@ interface UseColumnResizeOptions {
 export function useColumnResize({ columnId, store, minSize = 50, maxSize = 600 }: UseColumnResizeOptions) {
   const startX = useRef(0);
   const startWidth = useRef(0);
+  const rafRef = useRef<number | null>(null);
 
   const onMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -24,10 +25,18 @@ export function useColumnResize({ columnId, store, minSize = 50, maxSize = 600 }
       const onMouseMove = (moveEvent: MouseEvent) => {
         const delta = moveEvent.clientX - startX.current;
         const newSize = Math.max(minSize, Math.min(maxSize, startWidth.current + delta));
-        store.getState().setColumnSizing(columnId, newSize);
+        if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+        rafRef.current = requestAnimationFrame(() => {
+          rafRef.current = null;
+          store.getState().setColumnSizing(columnId, newSize);
+        });
       };
 
       const onMouseUp = () => {
+        if (rafRef.current != null) {
+          cancelAnimationFrame(rafRef.current);
+          rafRef.current = null;
+        }
         document.removeEventListener('mousemove', onMouseMove);
         document.removeEventListener('mouseup', onMouseUp);
       };
