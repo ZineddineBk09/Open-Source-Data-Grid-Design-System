@@ -30,10 +30,28 @@ export function compareValues(a: unknown, b: unknown): number {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
 }
 
-export function escapeCsvValue(value: unknown): string {
+const CSV_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+
+export interface EscapeCsvOptions {
+  sanitizeFormula?: boolean;
+  delimiter?: string;
+}
+
+export function escapeCsvValue(value: unknown, options: EscapeCsvOptions = {}): string {
   if (value == null) return '';
-  const str = String(value);
-  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+  const { sanitizeFormula = true, delimiter = ',' } = options;
+  let str = String(value);
+
+  if (sanitizeFormula && typeof value !== 'number' && CSV_FORMULA_PREFIX_RE.test(str)) {
+    str = `'${str}`;
+  }
+
+  if (
+    str.includes(delimiter) ||
+    str.includes('"') ||
+    str.includes('\n') ||
+    str.includes('\r')
+  ) {
     return `"${str.replace(/"/g, '""')}"`;
   }
   return str;

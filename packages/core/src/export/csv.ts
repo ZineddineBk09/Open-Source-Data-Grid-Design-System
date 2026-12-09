@@ -1,25 +1,52 @@
 import type { ColumnDef } from '../types';
 import { escapeCsvValue, getCellValue } from '../utils';
 
-export function exportToCsv<T>(rows: T[], columns: ColumnDef<T>[]): string {
+export interface CsvExportOptions {
+  sanitizeFormula?: boolean;
+  includeBom?: boolean;
+  delimiter?: string;
+}
+
+export interface DownloadCsvOptions {
+  includeBom?: boolean;
+}
+
+export function exportToCsv<T>(
+  rows: T[],
+  columns: ColumnDef<T>[],
+  options: CsvExportOptions = {},
+): string {
+  const { sanitizeFormula = true, includeBom = false, delimiter = ',' } = options;
   const exportColumns = columns.filter((c) => c.id !== '__selection__');
 
-  const header = exportColumns.map((c) => escapeCsvValue(c.header)).join(',');
+  const header = exportColumns
+    .map((c) => escapeCsvValue(c.header, { sanitizeFormula, delimiter }))
+    .join(delimiter);
   const body = rows
     .map((row) =>
-      exportColumns.map((col) => escapeCsvValue(getCellValue(row, col))).join(','),
+      exportColumns
+        .map((col) => escapeCsvValue(getCellValue(row, col), { sanitizeFormula, delimiter }))
+        .join(delimiter),
     )
     .join('\n');
 
-  return `${header}\n${body}`;
+  const csv = `${header}\n${body}`;
+  return includeBom ? `\uFEFF${csv}` : csv;
 }
 
-export function downloadCsv(content: string, filename = 'export.csv'): void {
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+export function downloadCsv(
+  content: string,
+  filename = 'export.csv',
+  options: DownloadCsvOptions = {},
+): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  const { includeBom = true } = options;
+  const payload = includeBom && !content.startsWith('\uFEFF') ? `\uFEFF${content}` : content;
+  const blob = new Blob([payload], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

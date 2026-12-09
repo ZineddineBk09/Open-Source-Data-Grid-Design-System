@@ -129,6 +129,28 @@ describe('exportToCsv', () => {
     expect(csv).toContain('Name,Department,Salary,Status');
     expect(csv).toContain('Alice,Engineering,120000,Active');
   });
+
+  it('neutralizes formula injection payloads and quotes CR characters', () => {
+    const malicious = [
+      { id: '1', name: '=CMD|"/C calc"!A0', department: '+SUM(1,2)', salary: -500, status: '@evil\rline' },
+      { id: '2', name: '-1+1', department: '\tTab', salary: 100, status: '\rCR' },
+    ];
+    const csv = exportToCsv(malicious, columns);
+    expect(csv).toContain(`"'=CMD|""/C calc""!A0"`);
+    expect(csv).toContain(`"'+SUM(1,2)"`);
+    expect(csv).toContain('-500');
+    expect(csv).toContain(`"'@evil\rline"`);
+    expect(csv).toContain(`'-1+1`);
+    expect(csv).toContain(`'\tTab`);
+    expect(csv).toContain(`"'\rCR"`);
+  });
+
+  it('supports sanitizeFormula opt-out and UTF-8 BOM', () => {
+    const rows = [{ id: '1', name: '=1+1', department: 'Eng', salary: 1, status: 'Active' }];
+    const csv = exportToCsv(rows, columns, { sanitizeFormula: false, includeBom: true });
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('=1+1,Eng,1,Active');
+  });
 });
 
 describe('createGridStore', () => {
