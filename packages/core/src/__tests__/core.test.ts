@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { applyFilters, matchesFilter } from '../pipeline/filter';
 import { applySorting } from '../pipeline/sort';
-import { applyGrouping } from '../pipeline/group';
+import { applyGrouping, buildGroupKey } from '../pipeline/group';
 import { applyPagination, toggleSelectionRange } from '../pipeline/paginate';
 import { flattenTreeData } from '../pipeline/tree';
 import { getVirtualRange, getVirtualItems } from '../virtual';
@@ -97,12 +97,23 @@ describe('applyGrouping', () => {
       data,
       columns,
       ['department'],
-      { 'root::department::Engineering': false },
+      { [buildGroupKey(['root', 'department', 'Engineering'])]: false },
       (r) => r.id,
     );
     const dataRows = rows.filter((r) => r.type === 'data');
     expect(dataRows).toHaveLength(3);
     expect(dataRows.every((r) => r.original?.department !== 'Engineering')).toBe(true);
+  });
+
+  it('distinguishes null, undefined, empty string, and delimiter characters in group keys', () => {
+    const tricky = [
+      { id: '1', name: 'A', department: 'A::B', salary: 1, status: 'Active' },
+      { id: '2', name: 'B', department: '', salary: 2, status: 'Active' },
+      { id: '3', name: 'C', department: null as unknown as string, salary: 3, status: 'Active' },
+      { id: '4', name: 'D', department: undefined as unknown as string, salary: 4, status: 'Active' },
+    ];
+    const rows = applyGrouping(tricky, columns, ['department'], {}, (r) => r.id);
+    expect(rows.filter((r) => r.type === 'group')).toHaveLength(4);
   });
 });
 
@@ -399,5 +410,46 @@ describe('tree data, selectors, filters, and comparators', () => {
     const third = pipeline(store.getState());
     expect(third).not.toBe(first);
     expect(third.flatData).toHaveLength(1);
+  });
+
+  it('filters and sorts nested tree branches recursively while preserving ancestor paths', () => {
+    interface Node {
+      id: string;
+      name: string;
+      children?: Node[];
+    }
+    const tree: Node[] = [
+      {
+        id: 'dept-1',
+        name: 'Engineering',
+        children: [
+          { id: 'e2', name: 'Zara' },
+          { id: 'e1', name: 'Alice Match' },
+        ],
+      },
+      {
+        id: 'dept-2',
+        name: 'Sales',
+        children: [{ id: 's1', name: 'Bob' }],
+      },
+    ];
+
+    const store = createGridStore<Node>({
+      data: tree,
+      columns: [{ id: 'name', accessorKey: 'name', header: 'Name', enableSorting: true }],
+      getRowId: (n) => n.id,
+      getSubRows: (n) => n.children,
+      enableTreeData: true,
+      initialState: {
+        globalFilter: 'Alice',
+        sorting: [{ id: 'name', desc: false }],
+      },
+    });
+    const res = processGridData(store.getState());
+    expect(res.rows.map((r) => r.id)).toEqual(['dept-1', 'e1']);
+
+    store.getState().setGlobalFilter('');
+    const sortedRes = processGridData(store.getState());
+    expect(sortedRes.rows.map((r) => r.id)).toEqual(['dept-1', 'e1', 'e2', 'dept-2', 's1']);
   });
 });

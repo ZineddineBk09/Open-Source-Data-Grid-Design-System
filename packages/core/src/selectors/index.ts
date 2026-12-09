@@ -1,8 +1,8 @@
 import type { GridState, RowModel } from '../types';
-import { applyFilters } from '../pipeline/filter';
+import { applyFilters, filterTreeData } from '../pipeline/filter';
 import { applyGrouping } from '../pipeline/group';
 import { applyPagination } from '../pipeline/paginate';
-import { applySorting } from '../pipeline/sort';
+import { applySorting, sortTreeData } from '../pipeline/sort';
 import { flattenTreeData } from '../pipeline/tree';
 
 export interface ProcessedGridResult<T> {
@@ -48,20 +48,39 @@ function buildRowMap<T>(rows: RowModel<T>[]): Map<string, T> {
 
 export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> {
   let data = state.data;
+  let treeSubRows = state.getSubRows;
 
-  if (!state.manualFiltering) {
-    data = applyFilters(data, state.columns, state.columnFilters, state.globalFilter);
-  }
-
-  if (!state.manualSorting) {
-    data = applySorting(data, state.columns, state.sorting);
+  if (state.enableTreeData && treeSubRows) {
+    if (!state.manualFiltering) {
+      const filteredTree = filterTreeData(
+        data,
+        state.columns,
+        state.columnFilters,
+        state.globalFilter,
+        treeSubRows,
+      );
+      data = filteredTree.roots;
+      treeSubRows = filteredTree.getSubRows;
+    }
+    if (!state.manualSorting) {
+      const sortedTree = sortTreeData(data, state.columns, state.sorting, treeSubRows);
+      data = sortedTree.roots;
+      treeSubRows = sortedTree.getSubRows;
+    }
+  } else {
+    if (!state.manualFiltering) {
+      data = applyFilters(data, state.columns, state.columnFilters, state.globalFilter);
+    }
+    if (!state.manualSorting) {
+      data = applySorting(data, state.columns, state.sorting);
+    }
   }
 
   let rows: RowModel<T>[];
 
-  if (state.enableTreeData && state.getSubRows) {
+  if (state.enableTreeData && treeSubRows) {
     rows = flattenTreeData(data, {
-      getSubRows: state.getSubRows,
+      getSubRows: treeSubRows,
       getRowId: state.getRowId,
       expandedRows: state.expandedTreeRows,
     });
@@ -136,13 +155,21 @@ export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridR
   let prevPageCount: number | undefined;
   let cachedResult: ProcessedGridResult<T> | undefined;
 
+  let prevTreeSubRows: GridState<T>['getSubRows'] | undefined;
+  let cachedTreeSubRows: GridState<T>['getSubRows'] | undefined;
+  let prevTreeSubRowsForSort: GridState<T>['getSubRows'] | undefined;
+  let cachedSortedTreeSubRows: GridState<T>['getSubRows'] | undefined;
+
   return (state: GridState<T>): ProcessedGridResult<T> => {
+    const isTree = !!(state.enableTreeData && state.getSubRows);
     const filterChanged =
       state.data !== prevData ||
       state.columns !== prevColumns ||
       state.columnFilters !== prevFilters ||
       state.globalFilter !== prevGlobalFilter ||
-      state.manualFiltering !== prevManualFiltering;
+      state.manualFiltering !== prevManualFiltering ||
+      state.enableTreeData !== prevEnableTree ||
+      state.getSubRows !== prevTreeSubRows;
 
     if (filterChanged) {
       prevData = state.data;
@@ -150,32 +177,67 @@ export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridR
       prevFilters = state.columnFilters;
       prevGlobalFilter = state.globalFilter;
       prevManualFiltering = state.manualFiltering;
-      cachedFiltered = state.manualFiltering
-        ? state.data
-        : applyFilters(state.data, state.columns, state.columnFilters, state.globalFilter);
+      prevTreeSubRows = state.getSubRows;
+      if (state.manualFiltering) {
+        cachedFiltered = state.data;
+        cachedTreeSubRows = state.getSubRows;
+      } else if (isTree && state.getSubRows) {
+        const filteredTree = filterTreeData(
+          state.data,
+          state.columns,
+          state.columnFilters,
+          state.globalFilter,
+          state.getSubRows,
+        );
+        cachedFiltered = filteredTree.roots;
+        cachedTreeSubRows = filteredTree.getSubRows;
+      } else {
+        cachedFiltered = applyFilters(
+          state.data,
+          state.columns,
+          state.columnFilters,
+          state.globalFilter,
+        );
+        cachedTreeSubRows = state.getSubRows;
+      }
     }
 
     const sortChanged =
       cachedFiltered !== prevFilteredForSort ||
+      cachedTreeSubRows !== prevTreeSubRowsForSort ||
       state.columns !== prevColsForSort ||
       state.sorting !== prevSorting ||
       state.manualSorting !== prevManualSorting;
 
     if (sortChanged) {
       prevFilteredForSort = cachedFiltered;
+      prevTreeSubRowsForSort = cachedTreeSubRows;
       prevColsForSort = state.columns;
       prevSorting = state.sorting;
       prevManualSorting = state.manualSorting;
-      cachedSorted = state.manualSorting
-        ? cachedFiltered
-        : applySorting(cachedFiltered, state.columns, state.sorting);
+      if (state.manualSorting) {
+        cachedSorted = cachedFiltered;
+        cachedSortedTreeSubRows = cachedTreeSubRows;
+      } else if (isTree && cachedTreeSubRows) {
+        const sortedTree = sortTreeData(
+          cachedFiltered,
+          state.columns,
+          state.sorting,
+          cachedTreeSubRows,
+        );
+        cachedSorted = sortedTree.roots;
+        cachedSortedTreeSubRows = sortedTree.getSubRows;
+      } else {
+        cachedSorted = applySorting(cachedFiltered, state.columns, state.sorting);
+        cachedSortedTreeSubRows = cachedTreeSubRows;
+      }
     }
 
     const rowModelChanged =
       cachedSorted !== prevSortedForRows ||
+      cachedSortedTreeSubRows !== prevGetSubRows ||
       state.columns !== prevColsForRows ||
       state.enableTreeData !== prevEnableTree ||
-      state.getSubRows !== prevGetSubRows ||
       state.expandedTreeRows !== prevExpandedTree ||
       state.enableGrouping !== prevEnableGrouping ||
       state.grouping !== prevGrouping ||
@@ -186,16 +248,16 @@ export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridR
       prevSortedForRows = cachedSorted;
       prevColsForRows = state.columns;
       prevEnableTree = state.enableTreeData;
-      prevGetSubRows = state.getSubRows;
+      prevGetSubRows = cachedSortedTreeSubRows;
       prevExpandedTree = state.expandedTreeRows;
       prevEnableGrouping = state.enableGrouping;
       prevGrouping = state.grouping;
       prevExpandedGroups = state.expandedGroups;
       prevGetRowId = state.getRowId;
 
-      if (state.enableTreeData && state.getSubRows) {
+      if (state.enableTreeData && cachedSortedTreeSubRows) {
         cachedRows = flattenTreeData(cachedSorted, {
-          getSubRows: state.getSubRows,
+          getSubRows: cachedSortedTreeSubRows,
           getRowId: state.getRowId,
           expandedRows: state.expandedTreeRows,
         });
@@ -262,28 +324,33 @@ export function getVisibleRows<T>(state: GridState<T>): RowModel<T>[] {
 
 export function getOrderedColumns<T>(state: GridState<T>) {
   const columnMap = new Map(state.columns.map((c) => [c.id, c]));
-  const order =
+  const baseOrder =
     state.columnOrder.length > 0
       ? state.columnOrder
       : state.columns.map((c) => c.id);
 
-  const ordered = order
-    .map((id) => columnMap.get(id))
-    .filter((c): c is NonNullable<typeof c> => c != null);
+  const seen = new Set<string>();
+  const ordered: typeof state.columns = [];
+  for (const id of baseOrder) {
+    const col = columnMap.get(id);
+    if (col && !seen.has(id)) {
+      seen.add(id);
+      ordered.push(col);
+    }
+  }
+  for (const col of state.columns) {
+    if (!seen.has(col.id)) {
+      seen.add(col.id);
+      ordered.push(col);
+    }
+  }
 
-  const leftPinned = state.columnPinning.left
-    .map((id) => columnMap.get(id))
-    .filter((c): c is NonNullable<typeof c> => c != null);
+  const leftSet = new Set(state.columnPinning.left);
+  const rightSet = new Set(state.columnPinning.right);
 
-  const rightPinned = state.columnPinning.right
-    .map((id) => columnMap.get(id))
-    .filter((c): c is NonNullable<typeof c> => c != null);
-
-  const center = ordered.filter(
-    (c) =>
-      !state.columnPinning.left.includes(c.id) &&
-      !state.columnPinning.right.includes(c.id),
-  );
+  const leftPinned = ordered.filter((c) => leftSet.has(c.id));
+  const rightPinned = ordered.filter((c) => rightSet.has(c.id) && !leftSet.has(c.id));
+  const center = ordered.filter((c) => !leftSet.has(c.id) && !rightSet.has(c.id));
 
   return { left: leftPinned, center, right: rightPinned, all: [...leftPinned, ...center, ...rightPinned] };
 }

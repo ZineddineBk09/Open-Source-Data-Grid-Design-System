@@ -11,7 +11,7 @@ interface HeaderCellProps<T> {
   column: ColumnDef<T>;
   width: number;
   sortDirection: 'asc' | 'desc' | false;
-  onSort: () => void;
+  onSort: (e: React.MouseEvent) => void;
   store: { getState: () => GridStore<T> };
   enableResizing: boolean;
   pinClass?: string;
@@ -154,7 +154,7 @@ export function GridHeader<T>({
               column={column}
               width={width}
               sortDirection={getSortDirection(column.id)}
-              onSort={() => store.getState().toggleSorting(column.id, true)}
+              onSort={(e) => store.getState().toggleSorting(column.id, e.shiftKey)}
               store={store}
               enableResizing={enableColumnResizing}
               pinClass={pinClass}

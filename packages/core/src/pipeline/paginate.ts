@@ -9,7 +9,15 @@ export function applyPagination<T>(
   const pageCount = Math.max(1, Math.ceil(rowCount / pageSize));
   const pageIndex = Math.max(0, Math.min(Math.floor(pagination.pageIndex) || 0, pageCount - 1));
   const start = pageIndex * pageSize;
-  const end = start + pageSize;
+  let end = Math.min(rowCount, start + pageSize);
+
+  // Avoid orphaning a grouping header as the last row on a page when its children start on the next page
+  if (end - start > 1 && end < rowCount) {
+    const last = rows[end - 1];
+    if (last && last.type === 'group' && last.original == null) {
+      end -= 1;
+    }
+  }
 
   return {
     rows: rows.slice(start, end),

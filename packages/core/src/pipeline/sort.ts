@@ -26,3 +26,33 @@ export function applySorting<T>(
     return 0;
   });
 }
+
+export function sortTreeData<T>(
+  data: T[],
+  columns: ColumnDef<T>[],
+  sorting: SortingState[],
+  getSubRows: (row: T) => T[] | undefined,
+): { roots: T[]; getSubRows: (row: T) => T[] | undefined } {
+  if (sorting.length === 0) {
+    return { roots: data, getSubRows };
+  }
+
+  const sortedChildren = new Map<T, T[]>();
+
+  function sortBranch(nodes: T[]): T[] {
+    const sorted = applySorting(nodes, columns, sorting);
+    for (const node of sorted) {
+      const children = getSubRows(node);
+      if (children && children.length > 0) {
+        sortedChildren.set(node, sortBranch(children));
+      }
+    }
+    return sorted;
+  }
+
+  const roots = sortBranch(data);
+  return {
+    roots,
+    getSubRows: (row: T) => sortedChildren.get(row) ?? getSubRows(row),
+  };
+}

@@ -1,8 +1,16 @@
 import type { ColumnDef, RowModel } from '../types';
 import { getCellValue } from '../utils';
 
-function buildGroupKey(values: unknown[]): string {
-  return values.map((v) => String(v ?? '')).join('::');
+export function buildGroupKey(values: unknown[]): string {
+  return JSON.stringify(
+    values.map((v) => (v === undefined ? '__osdg_undefined__' : v)),
+  );
+}
+
+function getBucketKey(value: unknown): string {
+  if (value === undefined) return '__osdg_undefined__';
+  if (value === null) return '__osdg_null__';
+  return `${typeof value}:${JSON.stringify(value)}`;
 }
 
 export function applyGrouping<T>(
@@ -48,19 +56,22 @@ export function applyGrouping<T>(
       }));
     }
 
-    const groups = new Map<string, T[]>();
+    const groups = new Map<string, { value: unknown; rows: T[] }>();
 
     for (const row of rows) {
       const value = getCellValue(row, column);
-      const key = String(value ?? '');
-      const existing = groups.get(key) ?? [];
-      existing.push(row);
-      groups.set(key, existing);
+      const bucketKey = getBucketKey(value);
+      let entry = groups.get(bucketKey);
+      if (!entry) {
+        entry = { value, rows: [] };
+        groups.set(bucketKey, entry);
+      }
+      entry.rows.push(row);
     }
 
     const result: RowModel<T>[] = [];
 
-    for (const [groupValue, groupRows_] of groups) {
+    for (const [, { value: groupValue, rows: groupRows_ }] of groups) {
       const groupKey = buildGroupKey([parentKey, groupColumnId, groupValue]);
       const isExpanded = expandedGroups[groupKey] !== false;
 

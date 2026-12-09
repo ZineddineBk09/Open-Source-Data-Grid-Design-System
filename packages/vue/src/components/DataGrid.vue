@@ -400,7 +400,7 @@ function reorderColumn(targetColumnId: string) {
               role="columnheader"
               :aria-sort="getAriaSort(col.id)"
               draggable="true"
-              @click="col.enableSorting !== false ? store.getState().toggleSorting(col.id, true) : undefined"
+              @click="col.enableSorting !== false ? store.getState().toggleSorting(col.id, $event.shiftKey) : undefined"
               @dragstart="dragColumnId = col.id"
               @dragover.prevent
               @drop="reorderColumn(col.id)"
