@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, useSlots } from 'vue';
 import {
   getCellValue,
   safeGetCellValue,
@@ -127,9 +127,12 @@ const gridThemeStyle = computed(() => {
 const leftPinnedLastId = computed(() => orderedColumns.value.left.at(-1)?.id);
 const rightPinnedFirstId = computed(() => orderedColumns.value.right[0]?.id);
 
+const slots = useSlots();
+const hasDetailSlot = computed(() => !!slots.detail);
+
 const pinOffsets = computed(() => {
   const offsets: Record<string, number> = {};
-  let leftOffset = props.enableRowSelection ? 48 : 0;
+  let leftOffset = (props.enableRowSelection ? 48 : 0) + (hasDetailSlot.value ? 36 : 0);
   for (const col of orderedColumns.value.left) {
     offsets[`left-${col.id}`] = leftOffset;
     leftOffset += getColumnSize(col, state.value.columnSizing);
@@ -155,12 +158,23 @@ const pendingCount = computed(() =>
 );
 
 const tableWidth = computed(() => {
-  let total = props.enableRowSelection ? 48 : 0;
+  let total = (props.enableRowSelection ? 48 : 0) + (hasDetailSlot.value ? 36 : 0);
   for (const col of columns.value) {
     total += getColumnSize(col, state.value.columnSizing);
   }
   return total;
 });
+
+const hasActiveFilters = computed(
+  () => state.value.columnFilters.length > 0 || state.value.globalFilter.trim() !== '',
+);
+const isEmpty = computed(
+  () =>
+    processed.value.rows.length === 0 &&
+    !props.isLoading &&
+    !state.value.isLoading &&
+    (props.error ?? state.value.error) == null,
+);
 
 const virtualItems = computed(() =>
   getVirtualItems(
@@ -534,10 +548,11 @@ function reorderColumn(targetColumnId: string) {
       <table class="osdg-table" :style="{ width: `${tableWidth}px`, minWidth: '100%' }">
         <thead class="osdg-header">
           <tr role="row">
+            <th v-if="hasDetailSlot" class="osdg-header-cell" style="width: 36px; min-width: 36px; max-width: 36px" role="columnheader" aria-label="Row details" />
             <th
               v-if="enableRowSelection"
               :class="['osdg-header-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
-              style="width: 48px; min-width: 48px; max-width: 48px; left: 0"
+              :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', left: hasDetailSlot ? '36px' : '0px' }"
               role="columnheader"
             >
               <input
@@ -631,47 +646,57 @@ function reorderColumn(targetColumnId: string) {
           </tr>
         </thead>
         <tbody :style="{ height: `${processed.rows.length * rowHeight}px`, position: 'relative' }">
-          <tr
-            v-for="vItem in virtualItems"
-            :key="processed.rows[vItem.index].id"
-            :class="[
-              'osdg-row',
-              processed.rows[vItem.index].type === 'group' && !processed.rows[vItem.index].original ? 'osdg-row--group' : '',
-              state.rowSelection[processed.rows[vItem.index].id] ? 'osdg-row--selected' : '',
-            ]"
-            :style="{
-              height: `${rowHeight}px`,
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              width: '100%',
-              transform: `translateY(${vItem.start}px)`,
-            }"
-            role="row"
-            :aria-selected="!!state.rowSelection[processed.rows[vItem.index].id]"
-          >
-            <template v-if="isGroupingHeader(processed.rows[vItem.index])">
-              <td
-                class="osdg-cell"
-                role="gridcell"
-                :colspan="columns.length + (enableRowSelection ? 1 : 0)"
-                :style="{ paddingLeft: `${12 + processed.rows[vItem.index].depth * 20}px`, cursor: 'pointer' }"
-                @click="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
-              >
-                {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
-                {{ processed.rows[vItem.index].groupValue }}
-                <span v-if="processed.rows[vItem.index].groupCount != null" style="margin-left: 8px; opacity: 0.7; font-weight: 400">
-                  ({{ processed.rows[vItem.index].groupCount }})
-                </span>
-              </td>
-            </template>
-            <template v-else>
-              <td
-                v-if="enableRowSelection"
-                :class="['osdg-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
-                style="width: 48px; min-width: 48px; max-width: 48px; left: 0; text-align: center"
-                role="gridcell"
-              >
+          <template v-for="vItem in virtualItems" :key="processed.rows[vItem.index].id">
+            <tr
+              :class="[
+                'osdg-row',
+                processed.rows[vItem.index].type === 'group' && !processed.rows[vItem.index].original ? 'osdg-row--group' : '',
+                state.rowSelection[processed.rows[vItem.index].id] ? 'osdg-row--selected' : '',
+              ]"
+              :style="{
+                height: `${rowHeight}px`,
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${vItem.start}px)`,
+              }"
+              role="row"
+              :aria-selected="!!state.rowSelection[processed.rows[vItem.index].id]"
+            >
+              <template v-if="isGroupingHeader(processed.rows[vItem.index])">
+                <td
+                  class="osdg-cell"
+                  role="gridcell"
+                  :colspan="columns.length + (enableRowSelection ? 1 : 0) + (hasDetailSlot ? 1 : 0)"
+                  :style="{ paddingLeft: `${12 + processed.rows[vItem.index].depth * 20}px`, cursor: 'pointer' }"
+                  @click="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
+                >
+                  {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
+                  {{ processed.rows[vItem.index].groupValue }}
+                  <span v-if="processed.rows[vItem.index].groupCount != null" style="margin-left: 8px; opacity: 0.7; font-weight: 400">
+                    ({{ processed.rows[vItem.index].groupCount }})
+                  </span>
+                </td>
+              </template>
+              <template v-else>
+                <td v-if="hasDetailSlot" class="osdg-cell" style="width: 36px; min-width: 36px; max-width: 36px; text-align: center" role="gridcell">
+                  <button
+                    type="button"
+                    class="osdg-header-menu-btn"
+                    :aria-label="state.expandedDetailRows[processed.rows[vItem.index].id] ? 'Collapse details' : 'Expand details'"
+                    :aria-expanded="!!state.expandedDetailRows[processed.rows[vItem.index].id]"
+                    @click="store.getState().toggleDetailRowExpanded(processed.rows[vItem.index].id)"
+                  >
+                    {{ state.expandedDetailRows[processed.rows[vItem.index].id] ? '▼' : '▶' }}
+                  </button>
+                </td>
+                <td
+                  v-if="enableRowSelection"
+                  :class="['osdg-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
+                  :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', left: hasDetailSlot ? '36px' : '0px', textAlign: 'center' }"
+                  role="gridcell"
+                >
                 <input
                   type="checkbox"
                   class="osdg-checkbox"
@@ -782,13 +807,33 @@ function reorderColumn(targetColumnId: string) {
               </td>
             </template>
           </tr>
+            <tr
+              v-if="hasDetailSlot && state.expandedDetailRows[processed.rows[vItem.index].id] && processed.rows[vItem.index].original"
+              class="osdg-detail-row"
+              :style="{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${vItem.start + rowHeight}px)`,
+              }"
+            >
+              <td
+                class="osdg-detail-cell"
+                :colspan="columns.length + (enableRowSelection ? 1 : 0) + 1"
+              >
+                <slot name="detail" :row="processed.rows[vItem.index].original" :row-id="processed.rows[vItem.index].id" />
+              </td>
+            </tr>
+          </template>
         </tbody>
         <tfoot v-if="hasSummaryFooter" class="osdg-footer">
           <tr role="row">
+            <td v-if="hasDetailSlot" class="osdg-cell" style="width: 36px; min-width: 36px; max-width: 36px" />
             <td
               v-if="enableRowSelection"
               :class="['osdg-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
-              style="width: 48px; min-width: 48px; max-width: 48px; left: 0"
+              :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', left: hasDetailSlot ? '36px' : '0px' }"
             />
             <td
               v-for="col in columns"
@@ -804,6 +849,19 @@ function reorderColumn(targetColumnId: string) {
           </tr>
         </tfoot>
       </table>
+      <div v-if="isEmpty" class="osdg-empty-overlay" role="status">
+        <slot name="empty">
+          <span>{{ hasActiveFilters ? 'No matching rows found' : 'No rows to display' }}</span>
+          <button
+            v-if="hasActiveFilters"
+            type="button"
+            class="osdg-btn"
+            @click="store.getState().setGlobalFilter(''); store.getState().setColumnFilters([])"
+          >
+            Clear filters
+          </button>
+        </slot>
+      </div>
     </div>
 
     <GridPagination

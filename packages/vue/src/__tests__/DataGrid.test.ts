@@ -122,4 +122,29 @@ describe('DataGrid', () => {
     await wrapper.find('[role="grid"]').trigger('keydown', { key: 'Enter' });
     expect(wrapper.find('tbody tr td input.osdg-input').exists()).toBe(true);
   });
+
+  it('renders empty state and expandable #detail slot in Vue', async () => {
+    const data = generateEmployees(2);
+    const wrapper = mount(TypedDataGrid, {
+      props: {
+        data,
+        columns: employeeColumns.slice(0, 3),
+        getRowId: (row: Employee) => row.id,
+        initialState: { globalFilter: 'does-not-exist-xyz' },
+        height: 400,
+      },
+      slots: {
+        detail: ({ row }: { row: Employee }) => `Detail for ${row.email}`,
+      },
+    });
+
+    expect(wrapper.text()).toContain('No matching rows found');
+    const clearBtn = wrapper.findAll('button').find((b) => b.text() === 'Clear filters')!;
+    await clearBtn.trigger('click');
+    expect(wrapper.text()).not.toContain('No matching rows found');
+
+    const expandBtn = wrapper.find('[aria-label="Expand details"]');
+    await expandBtn.trigger('click');
+    expect(wrapper.text()).toContain(`Detail for ${data[0].email}`);
+  });
 });

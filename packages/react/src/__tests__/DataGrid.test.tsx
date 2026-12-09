@@ -433,4 +433,26 @@ describe('DataGrid', () => {
     expect(onCellEdit).toHaveBeenCalledWith(data[0].id, 'name', 'Pasted Name');
     expect(onCellEdit).toHaveBeenCalledWith(data[0].id, 'email', 'pasted@company.com');
   });
+
+  it('renders empty state with Clear filters CTA and expandable detail panels', () => {
+    const data = generateEmployees(3);
+    render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns.slice(0, 3)}
+        getRowId={(r) => r.id}
+        initialState={{ globalFilter: 'nonexistent-query-xyz' }}
+        renderDetailPanel={({ row }) => <div>Detail for {row.email}</div>}
+        height={400}
+      />,
+    );
+
+    expect(screen.getByText('No matching rows found')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.queryByText('No matching rows found')).not.toBeInTheDocument();
+
+    const expandButtons = screen.getAllByRole('button', { name: 'Expand details' });
+    fireEvent.click(expandButtons[0]);
+    expect(screen.getByText(`Detail for ${data[0].email}`)).toBeInTheDocument();
+  });
 });

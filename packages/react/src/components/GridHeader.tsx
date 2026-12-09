@@ -171,6 +171,7 @@ export interface GridHeaderProps<T> {
   columns: ColumnDef<T>[];
   columnSizing: Record<string, number>;
   enableRowSelection: boolean;
+  enableDetailPanel?: boolean;
   enableColumnResizing: boolean;
   processedRows: RowModel<T>[];
   rowSelection: Record<string, boolean>;
@@ -188,6 +189,7 @@ export function GridHeader<T>({
   columns,
   columnSizing,
   enableRowSelection,
+  enableDetailPanel = false,
   enableColumnResizing,
   processedRows,
   rowSelection,
@@ -208,10 +210,18 @@ export function GridHeader<T>({
   return (
     <thead className="osdg-header">
       <tr role="row">
+        {enableDetailPanel && (
+          <th
+            className="osdg-header-cell"
+            style={{ width: 36, minWidth: 36, maxWidth: 36 }}
+            role="columnheader"
+            aria-label="Row details"
+          />
+        )}
         {enableRowSelection && (
           <th
             className={`osdg-header-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
-            style={{ width: 48, minWidth: 48, maxWidth: 48, left: 0 }}
+            style={{ width: 48, minWidth: 48, maxWidth: 48, left: enableDetailPanel ? 36 : 0 }}
             role="columnheader"
           >
             <input

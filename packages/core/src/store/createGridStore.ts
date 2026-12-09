@@ -59,6 +59,7 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     grouping: options.initialState?.grouping ?? options.grouping ?? [],
     expandedGroups: options.initialState?.expandedGroups ?? {},
     expandedTreeRows: options.initialState?.expandedTreeRows ?? {},
+    expandedDetailRows: options.initialState?.expandedDetailRows ?? {},
     editingCell: options.initialState?.editingCell ?? null,
     pendingEdits: options.initialState?.pendingEdits ?? {},
     editErrors: options.initialState?.editErrors ?? {},
@@ -423,6 +424,16 @@ export function createGridStore<T>(options: GridOptions<T>) {
       const { expandedTreeRows } = get();
       const isExpanded = expandedTreeRows[rowId] !== false;
       set({ expandedTreeRows: { ...expandedTreeRows, [rowId]: !isExpanded } });
+    },
+
+    toggleDetailRowExpanded: (rowId) => {
+      const { expandedDetailRows } = get();
+      set({
+        expandedDetailRows: {
+          ...expandedDetailRows,
+          [rowId]: !expandedDetailRows[rowId],
+        },
+      });
     },
 
     setEditingCell: (editingCell) => set({ editingCell }),

@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, memo, useRef, useState, type ReactNode } from 'react';
 import {
   coerceCellValue,
   getColumnSize,
@@ -67,6 +67,10 @@ export interface DataRowProps<T> {
   onCancelEdit: () => void;
   onToggleGroup: (groupId: string) => void;
   onToggleTreeRow?: (rowId: string) => void;
+  renderDetailPanel?: (ctx: { row: T; rowId: string }) => ReactNode;
+  isDetailExpanded?: boolean;
+  onToggleDetail?: (rowId: string) => void;
+  detailHeight?: number;
   pinOffsets: Record<string, number>;
   leftPinnedLastId?: string;
   rightPinnedFirstId?: string;
@@ -94,6 +98,10 @@ export const DataRow = memo(function DataRowInner<T>({
   onCancelEdit,
   onToggleGroup,
   onToggleTreeRow,
+  renderDetailPanel,
+  isDetailExpanded = false,
+  onToggleDetail,
+  detailHeight = 140,
   pinOffsets,
   leftPinnedLastId,
   rightPinnedFirstId,
@@ -118,6 +126,7 @@ export const DataRow = memo(function DataRowInner<T>({
         }
       : { height: rowHeight, ...style };
 
+  const detailCols = renderDetailPanel ? 1 : 0;
   if (isGroupingHeader) {
     const aggEntries = rowModel.aggregations
       ? columns
@@ -132,7 +141,7 @@ export const DataRow = memo(function DataRowInner<T>({
       >
         <td
           className="osdg-cell"
-          colSpan={columns.length + (enableRowSelection ? 1 : 0)}
+          colSpan={columns.length + (enableRowSelection ? 1 : 0) + detailCols}
           style={{ paddingLeft: `${12 + rowModel.depth * 20}px`, cursor: 'pointer' }}
           onClick={() => onToggleGroup(rowModel.id)}
           role="gridcell"
@@ -159,18 +168,42 @@ export const DataRow = memo(function DataRowInner<T>({
   const depthPad = rowModel.depth * 20;
 
   return (
-    <tr
-      className={`osdg-row ${isSelected ? 'osdg-row--selected' : ''}`}
-      style={rowStyle}
-      role="row"
-      aria-selected={isSelected}
-    >
-      {enableRowSelection && (
-        <td
-          className={`osdg-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
-          style={{ width: 48, minWidth: 48, maxWidth: 48, left: 0, textAlign: 'center' }}
-          role="gridcell"
-        >
+    <Fragment>
+      <tr
+        className={`osdg-row ${isSelected ? 'osdg-row--selected' : ''}`}
+        style={rowStyle}
+        role="row"
+        aria-selected={isSelected}
+      >
+        {renderDetailPanel && (
+          <td
+            className="osdg-cell"
+            style={{ width: 36, minWidth: 36, maxWidth: 36, textAlign: 'center' }}
+            role="gridcell"
+          >
+            <button
+              type="button"
+              className="osdg-header-menu-btn"
+              aria-label={isDetailExpanded ? 'Collapse details' : 'Expand details'}
+              aria-expanded={isDetailExpanded}
+              onClick={() => onToggleDetail?.(rowModel.id)}
+            >
+              {isDetailExpanded ? '▼' : '▶'}
+            </button>
+          </td>
+        )}
+        {enableRowSelection && (
+          <td
+            className={`osdg-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
+            style={{
+              width: 48,
+              minWidth: 48,
+              maxWidth: 48,
+              left: renderDetailPanel ? 36 : 0,
+              textAlign: 'center',
+            }}
+            role="gridcell"
+          >
           <input
             type="checkbox"
             className="osdg-checkbox"
@@ -294,6 +327,31 @@ export const DataRow = memo(function DataRowInner<T>({
           </td>
         );
       })}
-    </tr>
+      </tr>
+      {renderDetailPanel && isDetailExpanded && (
+        <tr
+          className="osdg-detail-row"
+          style={
+            translateY !== undefined
+              ? {
+                  height: detailHeight,
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  transform: `translateY(${translateY + rowHeight}px)`,
+                }
+              : { height: detailHeight }
+          }
+        >
+          <td
+            className="osdg-detail-cell"
+            colSpan={columns.length + (enableRowSelection ? 1 : 0) + 1}
+          >
+            {renderDetailPanel({ row, rowId: rowModel.id })}
+          </td>
+        </tr>
+      )}
+    </Fragment>
   );
 }) as <T>(props: DataRowProps<T>) => ReactNode;

@@ -152,6 +152,7 @@ export interface GridState<T> {
   grouping: string[];
   expandedGroups: Record<string, boolean>;
   expandedTreeRows: Record<string, boolean>;
+  expandedDetailRows: Record<string, boolean>;
   editingCell: EditingCell | null;
   pendingEdits: Record<string, Record<string, unknown>>;
   editErrors: Record<string, string>;
@@ -235,6 +236,7 @@ export interface GridStoreActions<T> {
   setGrouping: (grouping: string[]) => void;
   toggleGroupExpanded: (groupId: string) => void;
   toggleTreeRowExpanded: (rowId: string) => void;
+  toggleDetailRowExpanded: (rowId: string) => void;
   setEditingCell: (cell: EditingCell | null) => void;
   setCellRange: (range: import('../clipboard').CellRange | null) => void;
   commitCellEdit: (rowId: string, columnId: string, nextValue: unknown, previousValue?: unknown) => void;

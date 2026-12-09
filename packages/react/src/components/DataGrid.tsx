@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -37,8 +38,11 @@ export interface DataGridProps<T> extends GridOptions<T> {
   showColumnFilters?: boolean;
   showSummaryFooter?: boolean;
   isLoading?: boolean;
+  emptyOverlay?: ReactNode;
   errorOverlay?: ReactNode;
   onRetry?: () => void;
+  renderDetailPanel?: (ctx: { row: T; rowId: string }) => ReactNode;
+  detailRowHeight?: number;
   store?: import('@zineddinebk/grid-core').GridStoreInstance<T>;
   toolbar?: ReactNode;
   onCellEdit?: (rowId: string, columnId: string, value: unknown) => void;
@@ -56,8 +60,11 @@ export function DataGrid<T>({
   showColumnFilters = true,
   showSummaryFooter,
   isLoading = false,
+  emptyOverlay,
   errorOverlay,
   onRetry,
+  renderDetailPanel,
+  detailRowHeight = 140,
   toolbar,
   onCellEdit,
   onBatchCommit,
@@ -81,7 +88,7 @@ export function DataGrid<T>({
 
   const pinOffsets = useMemo(() => {
     const offsets: Record<string, number> = {};
-    let leftOffset = enableRowSelection ? 48 : 0;
+    let leftOffset = (enableRowSelection ? 48 : 0) + (renderDetailPanel ? 36 : 0);
 
     for (const col of orderedColumns.left) {
       offsets[`left-${col.id}`] = leftOffset;
@@ -95,17 +102,27 @@ export function DataGrid<T>({
     }
 
     return offsets;
-  }, [orderedColumns, state.columnSizing, enableRowSelection]);
+  }, [orderedColumns, state.columnSizing, enableRowSelection, renderDetailPanel]);
 
   const fallbackHeight = typeof height === 'number' ? height : 500;
 
   const rowVirtualizer = useVirtualizer({
     count: processed.rows.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => rowHeight,
+    estimateSize: (index) => {
+      const row = processed.rows[index];
+      if (renderDetailPanel && row && state.expandedDetailRows[row.id]) {
+        return rowHeight + detailRowHeight;
+      }
+      return rowHeight;
+    },
     overscan: 10,
     initialRect: { width: 1000, height: fallbackHeight },
   });
+
+  useEffect(() => {
+    rowVirtualizer.measure();
+  }, [rowVirtualizer, state.expandedDetailRows, rowHeight]);
 
   const handleUndo = useCallback(() => {
     const action = store.getState().undo();
@@ -134,6 +151,11 @@ export function DataGrid<T>({
 
   const handleToggleTreeRow = useCallback(
     (rowId: string) => store.getState().toggleTreeRowExpanded(rowId),
+    [store],
+  );
+
+  const handleToggleDetail = useCallback(
+    (rowId: string) => store.getState().toggleDetailRowExpanded(rowId),
     [store],
   );
 
@@ -278,14 +300,16 @@ export function DataGrid<T>({
         : '';
 
   const tableWidth = useMemo(() => {
-    let total = enableRowSelection ? 48 : 0;
+    let total = (enableRowSelection ? 48 : 0) + (renderDetailPanel ? 36 : 0);
     for (const col of columns) {
       total += getColumnSize(col, state.columnSizing);
     }
     return total;
-  }, [columns, state.columnSizing, enableRowSelection]);
+  }, [columns, state.columnSizing, enableRowSelection, renderDetailPanel]);
 
   const activeError = gridOptions.error ?? state.error;
+  const hasActiveFilters = state.columnFilters.length > 0 || state.globalFilter.trim() !== '';
+  const isEmpty = processed.rows.length === 0 && !isLoading && !state.isLoading && activeError == null;
   const hasSummaryFooter = showSummaryFooter ?? columns.some((c) => c.aggregate != null);
 
   return (
@@ -340,6 +364,7 @@ export function DataGrid<T>({
               columns={columns}
               columnSizing={state.columnSizing}
               enableRowSelection={!!enableRowSelection}
+              enableDetailPanel={!!renderDetailPanel}
               enableColumnResizing={state.enableColumnResizing}
               processedRows={processed.rows}
               rowSelection={state.rowSelection}
@@ -380,6 +405,10 @@ export function DataGrid<T>({
                     onCancelEdit={handleCancelEdit}
                     onToggleGroup={handleToggleGroup}
                     onToggleTreeRow={handleToggleTreeRow}
+                    renderDetailPanel={renderDetailPanel}
+                    isDetailExpanded={!!state.expandedDetailRows[rowModel.id]}
+                    onToggleDetail={handleToggleDetail}
+                    detailHeight={detailRowHeight}
                     pinOffsets={pinOffsets}
                     leftPinnedLastId={leftPinnedLastId}
                     rightPinnedFirstId={rightPinnedFirstId}
@@ -393,10 +422,21 @@ export function DataGrid<T>({
             {hasSummaryFooter && (
               <tfoot className="osdg-footer">
                 <tr role="row">
+                  {renderDetailPanel && (
+                    <td
+                      className="osdg-cell"
+                      style={{ width: 36, minWidth: 36, maxWidth: 36 }}
+                    />
+                  )}
                   {enableRowSelection && (
                     <td
                       className={`osdg-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
-                      style={{ width: 48, minWidth: 48, maxWidth: 48, left: 0 }}
+                      style={{
+                        width: 48,
+                        minWidth: 48,
+                        maxWidth: 48,
+                        left: renderDetailPanel ? 36 : 0,
+                      }}
                     />
                   )}
                   {columns.map((column) => {
@@ -428,6 +468,25 @@ export function DataGrid<T>({
               </tfoot>
             )}
           </table>
+          {isEmpty && (
+            emptyOverlay ?? (
+              <div className="osdg-empty-overlay" role="status">
+                <span>{hasActiveFilters ? 'No matching rows found' : 'No rows to display'}</span>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    className="osdg-btn"
+                    onClick={() => {
+                      store.getState().setGlobalFilter('');
+                      store.getState().setColumnFilters([]);
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            )
+          )}
         </div>
       </GridErrorBoundary>
 
