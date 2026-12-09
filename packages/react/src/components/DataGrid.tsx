@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -81,6 +82,7 @@ export function DataGrid<T>({
     externalStore,
   );
 
+  const gridId = useId();
   const parentRef = useRef<HTMLDivElement>(null);
   const [dragColumnId, setDragColumnId] = useState<string | null>(null);
 
@@ -311,6 +313,11 @@ export function DataGrid<T>({
   const hasActiveFilters = state.columnFilters.length > 0 || state.globalFilter.trim() !== '';
   const isEmpty = processed.rows.length === 0 && !isLoading && !state.isLoading && activeError == null;
   const hasSummaryFooter = showSummaryFooter ?? columns.some((c) => c.aggregate != null);
+  const focusedRow = state.focusedCell ? processed.rows[state.focusedCell.rowIndex] : undefined;
+  const isFocusedGroupHeader = focusedRow?.type === 'group' && !focusedRow.original;
+  const activeDescendantId = state.focusedCell
+    ? `${gridId}-cell-${state.focusedCell.rowIndex}-${isFocusedGroupHeader ? 0 : state.focusedCell.columnIndex}`
+    : undefined;
 
   return (
     <div
@@ -320,6 +327,7 @@ export function DataGrid<T>({
       aria-rowcount={processed.rowCount}
       aria-colcount={columns.length}
       aria-busy={isLoading || state.isLoading}
+      aria-activedescendant={activeDescendantId}
       onKeyDown={handleKeyDown}
       onCopy={handleCopy}
       onPaste={handlePaste}
@@ -395,6 +403,8 @@ export function DataGrid<T>({
                     rowSelection={state.rowSelection}
                     enableRowSelection={!!enableRowSelection}
                     editingCell={state.editingCell}
+                    focusedCell={state.focusedCell}
+                    gridId={gridId}
                     cellRange={state.cellRange}
                     pendingEdits={state.pendingEdits}
                     editErrors={state.editErrors}

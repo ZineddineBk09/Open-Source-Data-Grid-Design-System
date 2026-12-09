@@ -57,6 +57,8 @@ export interface DataRowProps<T> {
   rowSelection: Record<string, boolean>;
   enableRowSelection: boolean;
   editingCell: { rowId: string; columnId: string } | null;
+  focusedCell?: { rowIndex: number; columnIndex: number } | null;
+  gridId?: string;
   cellRange?: CellRange | null;
   pendingEdits?: Record<string, Record<string, unknown>>;
   editErrors?: Record<string, string>;
@@ -88,6 +90,8 @@ export const DataRow = memo(function DataRowInner<T>({
   rowSelection,
   enableRowSelection,
   editingCell,
+  focusedCell = null,
+  gridId = 'osdg',
   cellRange = null,
   pendingEdits,
   editErrors,
@@ -128,6 +132,7 @@ export const DataRow = memo(function DataRowInner<T>({
 
   const detailCols = renderDetailPanel ? 1 : 0;
   if (isGroupingHeader) {
+    const isFocusedGroup = focusedCell?.rowIndex === rowIndex;
     const aggEntries = rowModel.aggregations
       ? columns
           .filter((c) => rowModel.aggregations?.[c.id] !== undefined)
@@ -138,12 +143,22 @@ export const DataRow = memo(function DataRowInner<T>({
         className="osdg-row osdg-row--group"
         style={rowStyle}
         role="row"
+        aria-rowindex={rowIndex + 1}
       >
         <td
-          className="osdg-cell"
+          id={`${gridId}-cell-${rowIndex}-0`}
+          className={`osdg-cell ${isFocusedGroup ? 'osdg-cell--focused' : ''}`}
           colSpan={columns.length + (enableRowSelection ? 1 : 0) + detailCols}
           style={{ paddingLeft: `${12 + rowModel.depth * 20}px`, cursor: 'pointer' }}
+          tabIndex={0}
+          aria-expanded={rowModel.isExpanded !== false}
           onClick={() => onToggleGroup(rowModel.id)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onToggleGroup(rowModel.id);
+            }
+          }}
           role="gridcell"
         >
           <span style={{ marginRight: 8 }}>{rowModel.isExpanded !== false ? '▼' : '▶'}</span>
@@ -173,6 +188,7 @@ export const DataRow = memo(function DataRowInner<T>({
         className={`osdg-row ${isSelected ? 'osdg-row--selected' : ''}`}
         style={rowStyle}
         role="row"
+        aria-rowindex={rowIndex + 1}
         aria-selected={isSelected}
       >
         {renderDetailPanel && (
@@ -226,6 +242,9 @@ export const DataRow = memo(function DataRowInner<T>({
         const value = isDirty ? stagedValue : rawValue;
         const cellError = editErrors?.[`${rowModel.id}::${column.id}`];
         const inRange = isCellInRange(rowIndex, colIndex, cellRange);
+        const isFocused =
+          focusedCell?.rowIndex === rowIndex && focusedCell?.columnIndex === colIndex;
+        const cellDomId = `${gridId}-cell-${rowIndex}-${colIndex}`;
         const isEditing =
           editingCell?.rowId === rowModel.id && editingCell?.columnId === column.id;
         const width = getColumnSize(column, columnSizing);
@@ -249,9 +268,12 @@ export const DataRow = memo(function DataRowInner<T>({
         return (
           <td
             key={column.id}
-            className={`osdg-cell ${pinClass} ${isDirty ? 'osdg-cell--dirty' : ''} ${cellError ? 'osdg-cell--invalid' : ''} ${inRange ? 'osdg-cell--in-range' : ''}`}
+            id={cellDomId}
+            className={`osdg-cell ${pinClass} ${isDirty ? 'osdg-cell--dirty' : ''} ${cellError ? 'osdg-cell--invalid' : ''} ${inRange ? 'osdg-cell--in-range' : ''} ${isFocused ? 'osdg-cell--focused' : ''}`}
             style={cellStyle}
             role="gridcell"
+            aria-colindex={colIndex + 1}
+            aria-selected={isFocused || undefined}
             title={cellError}
             aria-invalid={cellError ? true : undefined}
             onClick={(e) => onFocusCell?.(rowIndex, colIndex, e.shiftKey)}

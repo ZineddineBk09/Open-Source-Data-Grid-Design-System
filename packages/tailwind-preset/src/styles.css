@@ -145,6 +145,12 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .osdg-loading-spinner {
+    animation: none;
+  }
+}
+
 .osdg-cell--pinned-left-last {
   box-shadow: var(--osdg-pinned-shadow, 4px 0 8px -2px rgba(0, 0, 0, 0.12));
 }
@@ -405,6 +411,11 @@
 
 .osdg-cell--in-range {
   background-color: color-mix(in srgb, var(--osdg-accent) 14%, transparent);
+}
+
+.osdg-cell--focused {
+  outline: 2px solid var(--osdg-focus-ring);
+  outline-offset: -2px;
 }
 
 .osdg-footer {

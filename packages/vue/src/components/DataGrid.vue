@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T">
-import { computed, nextTick, ref, useSlots } from 'vue';
+import { computed, nextTick, ref, useId, useSlots } from 'vue';
 import {
   getCellValue,
   safeGetCellValue,
@@ -71,6 +71,7 @@ const emit = defineEmits<{
   retry: [];
 }>();
 
+const gridId = useId();
 const scrollRef = ref<HTMLElement | null>(null);
 const dragColumnId = ref<string | null>(null);
 const chooserOpen = ref(false);
@@ -440,6 +441,7 @@ function reorderColumn(targetColumnId: string) {
     :aria-rowcount="processed.rowCount"
     :aria-colcount="columns.length"
     :aria-busy="isLoading || state.isLoading"
+    :aria-activedescendant="state.focusedCell ? `${gridId}-cell-${state.focusedCell.rowIndex}-${state.focusedCell.columnIndex}` : undefined"
     tabindex="0"
     @keydown="handleKeyDown"
     @copy="handleCopy"
@@ -567,11 +569,12 @@ function reorderColumn(targetColumnId: string) {
               />
             </th>
             <th
-              v-for="col in columns"
+              v-for="(col, colIndex) in columns"
               :key="col.id"
               :class="['osdg-header-cell', col.enableSorting !== false ? 'osdg-header-cell--sortable' : '', pinClass(col.id), openMenuColId === col.id ? 'osdg-header-cell--menu-open' : '']"
               :style="cellPinStyle(col.id, getColumnSize(col, state.columnSizing))"
               role="columnheader"
+              :aria-colindex="colIndex + 1"
               :aria-sort="getAriaSort(col.id)"
               draggable="true"
               @click="col.enableSorting !== false ? store.getState().toggleSorting(col.id, $event.shiftKey) : undefined"
@@ -633,13 +636,30 @@ function reorderColumn(targetColumnId: string) {
                 >
                   Hide column
                 </button>
+                <button
+                  v-if="colIndex > 0"
+                  type="button"
+                  class="osdg-menu-item"
+                  @click="store.getState().reorderColumn(col.id, state.columnOrder[state.columnOrder.indexOf(col.id) - 1]); openMenuColId = null"
+                >
+                  Move left
+                </button>
+                <button
+                  v-if="colIndex < columns.length - 1"
+                  type="button"
+                  class="osdg-menu-item"
+                  @click="store.getState().reorderColumn(col.id, state.columnOrder[state.columnOrder.indexOf(col.id) + 1]); openMenuColId = null"
+                >
+                  Move right
+                </button>
               </div>
               <div
                 v-if="state.enableColumnResizing && col.enableResizing !== false"
                 class="osdg-resize-handle"
                 role="separator"
                 aria-orientation="vertical"
-                @mousedown="startResize($event, col.id, col.minSize, col.maxSize)"
+                :aria-label="`Resize ${col.header}`"
+                @pointerdown="startResize($event, col.id, col.minSize, col.maxSize)"
                 @click.stop
               />
             </th>
@@ -662,15 +682,20 @@ function reorderColumn(targetColumnId: string) {
                 transform: `translateY(${vItem.start}px)`,
               }"
               role="row"
+              :aria-rowindex="vItem.index + 1"
               :aria-selected="!!state.rowSelection[processed.rows[vItem.index].id]"
             >
               <template v-if="isGroupingHeader(processed.rows[vItem.index])">
                 <td
                   class="osdg-cell"
                   role="gridcell"
+                  tabindex="0"
+                  :aria-expanded="processed.rows[vItem.index].isExpanded !== false"
                   :colspan="columns.length + (enableRowSelection ? 1 : 0) + (hasDetailSlot ? 1 : 0)"
                   :style="{ paddingLeft: `${12 + processed.rows[vItem.index].depth * 20}px`, cursor: 'pointer' }"
                   @click="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
+                  @keydown.enter.prevent="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
+                  @keydown.space.prevent="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
                 >
                   {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
                   {{ processed.rows[vItem.index].groupValue }}
@@ -709,15 +734,19 @@ function reorderColumn(targetColumnId: string) {
               <td
                 v-for="(col, colIndex) in columns"
                 :key="col.id"
+                :id="`${gridId}-cell-${vItem.index}-${colIndex}`"
                 :class="[
                   'osdg-cell',
                   pinClass(col.id),
                   state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] !== undefined ? 'osdg-cell--dirty' : '',
                   state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? 'osdg-cell--invalid' : '',
                   isCellInRange(vItem.index, colIndex, state.cellRange) ? 'osdg-cell--in-range' : '',
+                  state.focusedCell?.rowIndex === vItem.index && state.focusedCell?.columnIndex === colIndex ? 'osdg-cell--focused' : '',
                 ]"
                 :title="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`]"
                 :aria-invalid="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? true : undefined"
+                :aria-colindex="colIndex + 1"
+                :aria-selected="(state.focusedCell?.rowIndex === vItem.index && state.focusedCell?.columnIndex === colIndex) || undefined"
                 :style="{
                   ...cellPinStyle(col.id, getColumnSize(col, state.columnSizing)),
                   paddingLeft: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,

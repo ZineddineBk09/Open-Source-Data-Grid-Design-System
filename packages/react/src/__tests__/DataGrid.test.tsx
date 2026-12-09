@@ -455,4 +455,39 @@ describe('DataGrid', () => {
     fireEvent.click(expandButtons[0]);
     expect(screen.getByText(`Detail for ${data[0].email}`)).toBeInTheDocument();
   });
+
+  it('implements aria-activedescendant focus, ARIA row/col indices, group keyboard toggle, and keyboard column reorder', () => {
+    const data = generateEmployees(4);
+    const { container } = render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns.slice(0, 3)}
+        getRowId={(r) => r.id}
+        enableGrouping
+        grouping={['department']}
+        height={400}
+      />,
+    );
+
+    const grid = screen.getByRole('grid');
+    fireEvent.keyDown(grid, { key: 'ArrowDown' });
+    fireEvent.keyDown(grid, { key: 'ArrowRight' });
+    const activeId = grid.getAttribute('aria-activedescendant');
+    expect(activeId).toBeTruthy();
+    const focusedCell = document.getElementById(activeId!);
+    expect(focusedCell).toHaveClass('osdg-cell--focused');
+    expect(focusedCell).toHaveAttribute('aria-colindex', '2');
+
+    const groupRow = container.querySelector('tr.osdg-row--group');
+    expect(groupRow).toHaveAttribute('aria-rowindex', '1');
+    const groupCell = groupRow!.querySelector('td')!;
+    expect(groupCell).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(groupCell, { key: 'Enter' });
+    expect(groupCell).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Column menu for Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move left' }));
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers[0]).toHaveTextContent(/Email/);
+  });
 });

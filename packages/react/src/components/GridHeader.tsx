@@ -10,6 +10,8 @@ function SortIndicator({ direction }: { direction: 'asc' | 'desc' | false }) {
 
 interface HeaderCellProps<T> {
   column: ColumnDef<T>;
+  colIndex: number;
+  columnCount: number;
   width: number;
   sortDirection: 'asc' | 'desc' | false;
   pinPosition: 'left' | 'right' | false;
@@ -30,6 +32,8 @@ interface HeaderCellProps<T> {
 
 function HeaderCell<T>({
   column,
+  colIndex,
+  columnCount,
   width,
   sortDirection,
   pinPosition,
@@ -47,7 +51,7 @@ function HeaderCell<T>({
   onDragOver,
   onDrop,
 }: HeaderCellProps<T>) {
-  const { onMouseDown } = useColumnResize({
+  const { onPointerDown } = useColumnResize({
     columnId: column.id,
     store: store as { getState: () => GridStore<unknown> },
     minSize: column.minSize,
@@ -65,6 +69,7 @@ function HeaderCell<T>({
       style={style}
       onClick={sortable ? onSort : undefined}
       role="columnheader"
+      aria-colindex={colIndex + 1}
       aria-sort={
         sortDirection === 'asc' ? 'ascending' : sortDirection === 'desc' ? 'descending' : 'none'
       }
@@ -152,15 +157,46 @@ function HeaderCell<T>({
               Hide column
             </button>
           )}
+          {colIndex > 0 && (
+            <button
+              type="button"
+              className="osdg-menu-item"
+              onClick={() => {
+                const order = store.getState().columnOrder;
+                const pos = order.indexOf(column.id);
+                if (pos > 0) store.getState().reorderColumn(column.id, order[pos - 1]);
+                onCloseMenu();
+              }}
+            >
+              Move left
+            </button>
+          )}
+          {colIndex < columnCount - 1 && (
+            <button
+              type="button"
+              className="osdg-menu-item"
+              onClick={() => {
+                const order = store.getState().columnOrder;
+                const pos = order.indexOf(column.id);
+                if (pos >= 0 && pos < order.length - 1) {
+                  store.getState().reorderColumn(column.id, order[pos + 1]);
+                }
+                onCloseMenu();
+              }}
+            >
+              Move right
+            </button>
+          )}
         </div>
       )}
       {enableResizing && column.enableResizing !== false && (
         <div
           className="osdg-resize-handle"
-          onMouseDown={onMouseDown}
+          onPointerDown={onPointerDown}
           onClick={(e) => e.stopPropagation()}
           role="separator"
           aria-orientation="vertical"
+          aria-label={`Resize ${column.header}`}
         />
       )}
     </th>
@@ -233,7 +269,7 @@ export function GridHeader<T>({
             />
           </th>
         )}
-        {columns.map((column) => {
+        {columns.map((column, colIndex) => {
           const width = getColumnSize(column, columnSizing);
           const pinLeft = pinOffsets[`left-${column.id}`];
           const pinRight = pinOffsets[`right-${column.id}`];
@@ -251,6 +287,8 @@ export function GridHeader<T>({
             <HeaderCell
               key={column.id}
               column={column}
+              colIndex={colIndex}
+              columnCount={columns.length}
               width={width}
               sortDirection={getSortDirection(column.id)}
               pinPosition={pinLeft != null ? 'left' : pinRight != null ? 'right' : false}
