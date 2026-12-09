@@ -9,6 +9,7 @@ import {
   isCellInRange,
   normalizeCellRange,
   getVirtualItems,
+  getVirtualScrollMetrics,
   exportToCsv,
   downloadCsv,
   serializeRangeToTsv,
@@ -175,6 +176,10 @@ const isEmpty = computed(
     !props.isLoading &&
     !state.value.isLoading &&
     (props.error ?? state.value.error) == null,
+);
+
+const virtualTotalSize = computed(
+  () => getVirtualScrollMetrics(processed.value.rows.length, rowHeight.value).domTotalSize,
 );
 
 const virtualItems = computed(() =>
@@ -665,7 +670,7 @@ function reorderColumn(targetColumnId: string) {
             </th>
           </tr>
         </thead>
-        <tbody :style="{ height: `${processed.rows.length * rowHeight}px`, position: 'relative' }">
+        <tbody :style="{ height: `${virtualTotalSize}px`, position: 'relative' }">
           <template v-for="vItem in virtualItems" :key="processed.rows[vItem.index].id">
             <tr
               :class="[

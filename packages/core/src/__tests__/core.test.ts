@@ -4,7 +4,7 @@ import { applySorting } from '../pipeline/sort';
 import { applyGrouping, buildGroupKey } from '../pipeline/group';
 import { applyPagination, toggleSelectionRange } from '../pipeline/paginate';
 import { flattenTreeData } from '../pipeline/tree';
-import { getVirtualRange, getVirtualItems } from '../virtual';
+import { getVirtualRange, getVirtualItems, MAX_VIRTUAL_SCROLL_HEIGHT } from '../virtual';
 import { exportToCsv, exportToJson } from '../export/csv';
 import { createEditHistory, pushEdit, undoEdit, redoEdit } from '../history/editHistory';
 import { getKeyboardCommand, moveFocus } from '../keyboard';
@@ -169,6 +169,19 @@ describe('virtual scrolling', () => {
     expect(range).toEqual({ startIndex: 0, endIndex: -1, totalSize: 0, offsetY: 0 });
     expect(getVirtualItems(0, 400, 0, 40)).toEqual([]);
     expect(getVirtualItems(0, 400, 10, 0)).toEqual([]);
+  });
+
+  it('scales virtual coordinates when total height exceeds MAX_VIRTUAL_SCROLL_HEIGHT (1M rows)', () => {
+    const count = 1_000_000;
+    const size = 48;
+    const midRange = getVirtualRange(MAX_VIRTUAL_SCROLL_HEIGHT / 2, 480, count, size, 2);
+    expect(midRange.totalSize).toBe(MAX_VIRTUAL_SCROLL_HEIGHT);
+    expect(midRange.startIndex).toBeGreaterThan(490_000);
+    expect(midRange.endIndex).toBeLessThan(510_000);
+
+    const endItems = getVirtualItems(MAX_VIRTUAL_SCROLL_HEIGHT - 480, 480, count, size, 2);
+    expect(endItems.length).toBeGreaterThan(0);
+    expect(endItems.at(-1)!.index).toBe(count - 1);
   });
 });
 
