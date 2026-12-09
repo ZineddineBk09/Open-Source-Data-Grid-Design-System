@@ -17,7 +17,7 @@ export function exportToCsv<T>(
   options: CsvExportOptions = {},
 ): string {
   const { sanitizeFormula = true, includeBom = false, delimiter = ',' } = options;
-  const exportColumns = columns.filter((c) => c.id !== '__selection__');
+  const exportColumns = columns.filter((c) => c.id !== '__selection__' && c.enableExport !== false);
 
   const header = exportColumns
     .map((c) => escapeCsvValue(c.header, { sanitizeFormula, delimiter }))

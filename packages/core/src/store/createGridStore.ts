@@ -64,6 +64,7 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     enableColumnResizing: options.enableColumnResizing ?? true,
     enableGrouping: options.enableGrouping ?? false,
     enableGlobalFilter: options.enableGlobalFilter ?? true,
+    enableExport: options.enableExport ?? true,
     enableTreeData: options.enableTreeData ?? !!options.getSubRows,
     manualPagination: options.manualPagination ?? false,
     manualSorting: options.manualSorting ?? false,
@@ -154,6 +155,9 @@ export function createGridStore<T>(options: GridOptions<T>) {
         nextOptions.enableGlobalFilter !== current.enableGlobalFilter
       ) {
         patch.enableGlobalFilter = nextOptions.enableGlobalFilter;
+      }
+      if (nextOptions.enableExport !== undefined && nextOptions.enableExport !== current.enableExport) {
+        patch.enableExport = nextOptions.enableExport;
       }
       if (nextOptions.enableTreeData !== undefined && nextOptions.enableTreeData !== current.enableTreeData) {
         patch.enableTreeData = nextOptions.enableTreeData;

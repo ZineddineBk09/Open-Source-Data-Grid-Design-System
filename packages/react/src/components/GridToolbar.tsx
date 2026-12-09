@@ -88,7 +88,7 @@ export function GridToolbar<T>({
           </select>
         )}
 
-        {showExport && (
+        {showExport && state.enableExport && (
           <button
             type="button"
             className="osdg-btn osdg-btn--primary"

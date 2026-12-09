@@ -42,6 +42,9 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
     if (prev.enableGlobalFilter !== options.enableGlobalFilter) {
       delta.enableGlobalFilter = options.enableGlobalFilter;
     }
+    if (prev.enableExport !== options.enableExport) {
+      delta.enableExport = options.enableExport;
+    }
     if (prev.enableTreeData !== options.enableTreeData) {
       delta.enableTreeData = options.enableTreeData;
     }

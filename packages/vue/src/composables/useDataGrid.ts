@@ -55,6 +55,9 @@ export function useDataGrid<T>(
         if (newOptions.enableGlobalFilter !== oldOptions?.enableGlobalFilter) {
           delta.enableGlobalFilter = newOptions.enableGlobalFilter;
         }
+        if (newOptions.enableExport !== oldOptions?.enableExport) {
+          delta.enableExport = newOptions.enableExport;
+        }
         if (newOptions.enableTreeData !== oldOptions?.enableTreeData) {
           delta.enableTreeData = newOptions.enableTreeData;
         }

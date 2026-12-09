@@ -151,6 +151,18 @@ describe('exportToCsv', () => {
     expect(csv.startsWith('\uFEFF')).toBe(true);
     expect(csv).toContain('=1+1,Eng,1,Active');
   });
+
+  it('omits columns with enableExport: false from CSV export', () => {
+    const restrictedCols = [
+      ...columns.slice(0, 2),
+      { ...columns[2], enableExport: false },
+      columns[3],
+    ];
+    const csv = exportToCsv(data.slice(0, 1), restrictedCols);
+    expect(csv).not.toContain('Salary');
+    expect(csv).not.toContain('120000');
+    expect(csv).toContain('Name,Department,Status');
+  });
 });
 
 describe('createGridStore', () => {

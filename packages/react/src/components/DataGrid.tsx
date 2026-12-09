@@ -11,6 +11,7 @@ import {
   getCellValue,
   getColumnSize,
   coerceCellValue,
+  isCellEditable,
   toggleSelectionRange,
   themeToCssVars,
   defaultDarkTheme,
@@ -291,7 +292,11 @@ const DataRowInner = memo(function DataRowInner<T>({
             className={`osdg-cell ${pinClass}`}
             style={cellStyle}
             role="gridcell"
-            onDoubleClick={() => onStartEdit(rowModel.id, column.id)}
+            onDoubleClick={() => {
+              if (isCellEditable(row, column)) {
+                onStartEdit(rowModel.id, column.id);
+              }
+            }}
           >
             {isEditing ? (
               column.editCell ? (

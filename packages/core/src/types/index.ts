@@ -49,6 +49,10 @@ export interface ColumnDef<T> {
   enableFiltering?: boolean;
   enableGrouping?: boolean;
   enableResizing?: boolean;
+  enableEditing?: boolean;
+  isCellEditable?: (ctx: CellContext<T>) => boolean;
+  enableExport?: boolean;
+  enableHiding?: boolean;
   pin?: 'left' | 'right';
   cell?: (ctx: CellContext<T>) => unknown;
   editCell?: (ctx: CellContext<T> & { onCommit: (value: unknown) => void; onCancel: () => void }) => unknown;
@@ -86,6 +90,7 @@ export interface GridOptions<T> {
   enableColumnResizing?: boolean;
   enableGrouping?: boolean;
   enableGlobalFilter?: boolean;
+  enableExport?: boolean;
   manualPagination?: boolean;
   manualSorting?: boolean;
   manualFiltering?: boolean;
@@ -121,6 +126,7 @@ export interface GridState<T> {
   enableColumnResizing: boolean;
   enableGrouping: boolean;
   enableGlobalFilter: boolean;
+  enableExport: boolean;
   enableTreeData: boolean;
   manualPagination: boolean;
   manualSorting: boolean;

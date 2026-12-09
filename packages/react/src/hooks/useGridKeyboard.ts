@@ -3,6 +3,7 @@ import {
   getKeyboardCommand,
   moveFocus,
   isEditableElement,
+  isCellEditable,
   type ColumnDef,
   type GridStore,
   type RowModel,
@@ -58,7 +59,13 @@ export function useGridKeyboard<T>({
           e.preventDefault();
           const rowModel = processedRows[focused.rowIndex];
           const col = orderedColumns[focused.columnIndex];
-          if (onEdit && rowModel && rowModel.original != null && col) {
+          if (
+            onEdit &&
+            rowModel &&
+            rowModel.original != null &&
+            col &&
+            isCellEditable(rowModel.original, col, focused.rowIndex)
+          ) {
             onEdit(rowModel.id, col.id);
           }
           break;

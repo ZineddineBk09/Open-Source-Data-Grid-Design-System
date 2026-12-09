@@ -1,4 +1,20 @@
-import type { ColumnDef } from '../types';
+import type { CellContext, ColumnDef } from '../types';
+
+export function isCellEditable<T>(row: T, column: ColumnDef<T>, rowIndex = 0): boolean {
+  if (column.enableEditing === false) return false;
+  if (column.isCellEditable) {
+    const value = getCellValue(row, column);
+    const ctx: CellContext<T> = {
+      row,
+      rowIndex,
+      columnId: column.id,
+      value,
+      getValue: () => value,
+    };
+    return column.isCellEditable(ctx);
+  }
+  return true;
+}
 
 export function getCellValue<T>(row: T, column: ColumnDef<T>): unknown {
   if (column.accessorFn) {

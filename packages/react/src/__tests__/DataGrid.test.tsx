@@ -119,4 +119,37 @@ describe('DataGrid', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(onCellEdit).toHaveBeenLastCalledWith('c1', 'name', 'Child');
   });
+
+  it('blocks editing when enableEditing is false or isCellEditable returns false', () => {
+    const data = generateEmployees(2);
+    const cols = employeeColumns.map((col, idx) =>
+      idx === 0
+        ? { ...col, enableEditing: false }
+        : idx === 1
+          ? { ...col, isCellEditable: ({ row }: { row: { id: string } }) => row.id !== '1' }
+          : col,
+    );
+    const { container } = render(
+      <DataGrid
+        data={data}
+        columns={cols}
+        getRowId={(r) => r.id}
+        enableExport={false}
+        height={300}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: /export csv/i })).not.toBeInTheDocument();
+
+    const firstRowCells = container.querySelectorAll('.osdg-row')[0].querySelectorAll('.osdg-cell');
+    fireEvent.doubleClick(firstRowCells[0]);
+    expect(container.querySelector('.osdg-cell .osdg-input')).not.toBeInTheDocument();
+
+    fireEvent.doubleClick(firstRowCells[1]);
+    expect(container.querySelector('.osdg-cell .osdg-input')).not.toBeInTheDocument();
+
+    const secondRowCells = container.querySelectorAll('.osdg-row')[1].querySelectorAll('.osdg-cell');
+    fireEvent.doubleClick(secondRowCells[1]);
+    expect(container.querySelector('.osdg-cell .osdg-input')).toBeInTheDocument();
+  });
 });

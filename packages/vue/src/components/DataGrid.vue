@@ -4,6 +4,7 @@ import {
   getCellValue,
   getColumnSize,
   coerceCellValue,
+  isCellEditable,
   getVirtualItems,
   toggleSelectionRange,
   exportToCsv,
@@ -45,6 +46,7 @@ const props = withDefaults(defineProps<DataGridProps<T>>(), {
   enableRowSelection: false,
   enableColumnResizing: true,
   enableGlobalFilter: true,
+  enableExport: true,
 });
 
 const emit = defineEmits<{
@@ -71,6 +73,7 @@ const gridOptions = computed(() => ({
   enableColumnResizing: props.enableColumnResizing,
   enableGrouping: props.enableGrouping,
   enableGlobalFilter: props.enableGlobalFilter,
+  enableExport: props.enableExport,
   manualPagination: props.manualPagination,
   manualSorting: props.manualSorting,
   manualFiltering: props.manualFiltering,
@@ -150,7 +153,14 @@ function handleToggleSelection(rowId: string) {
   emit('rowSelectionChange', store.getState().rowSelection);
 }
 
-function startEdit(_rowId: string, _columnId: string, value: unknown) {
+function startEdit(
+  _rowId: string,
+  _columnId: string,
+  value: unknown,
+  row?: T | null,
+  col?: ColumnDef<T>,
+) {
+  if (row && col && !isCellEditable(row, col)) return;
   editCancelled.value = false;
   store.getState().setEditingCell({ rowId: _rowId, columnId: _columnId });
   editValue.value = String(value ?? '');
@@ -321,7 +331,7 @@ function reorderColumn(targetColumnId: string) {
             <option value="default">Default</option>
             <option value="comfortable">Comfortable</option>
           </select>
-          <button type="button" class="osdg-btn osdg-btn--primary" @click="handleExport">Export CSV</button>
+          <button v-if="state.enableExport" type="button" class="osdg-btn osdg-btn--primary" @click="handleExport">Export CSV</button>
         </slot>
       </div>
       <ColumnFilterBar
@@ -425,6 +435,8 @@ function reorderColumn(targetColumnId: string) {
                     processed.rows[vItem.index].id,
                     col.id,
                     getCellValue(processed.rows[vItem.index].original!, col),
+                    processed.rows[vItem.index].original,
+                    col,
                   )
                 "
               >
