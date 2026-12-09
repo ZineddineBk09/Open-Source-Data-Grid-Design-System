@@ -131,6 +131,14 @@ const pinOffsets = computed(() => {
 const canUndo = computed(() => state.value.editHistory.past.length > 0);
 const canRedo = computed(() => state.value.editHistory.future.length > 0);
 
+const tableWidth = computed(() => {
+  let total = props.enableRowSelection ? 48 : 0;
+  for (const col of columns.value) {
+    total += getColumnSize(col, state.value.columnSizing);
+  }
+  return total;
+});
+
 const virtualItems = computed(() =>
   getVirtualItems(
     scrollTop.value,
@@ -364,10 +372,15 @@ function reorderColumn(targetColumnId: string) {
           <button type="button" class="osdg-btn" @click="emit('retry')">Retry</button>
         </slot>
       </div>
-      <table class="osdg-table">
+      <table class="osdg-table" :style="{ width: `${tableWidth}px`, minWidth: '100%' }">
         <thead class="osdg-header">
           <tr role="row">
-            <th v-if="enableRowSelection" class="osdg-header-cell" style="width: 48px" role="columnheader">
+            <th
+              v-if="enableRowSelection"
+              :class="['osdg-header-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
+              style="width: 48px; min-width: 48px; max-width: 48px; left: 0"
+              role="columnheader"
+            >
               <input
                 type="checkbox"
                 class="osdg-checkbox"
@@ -440,7 +453,12 @@ function reorderColumn(targetColumnId: string) {
               </td>
             </template>
             <template v-else>
-              <td v-if="enableRowSelection" class="osdg-cell" style="width: 48px; text-align: center" role="gridcell">
+              <td
+                v-if="enableRowSelection"
+                :class="['osdg-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
+                style="width: 48px; min-width: 48px; max-width: 48px; left: 0; text-align: center"
+                role="gridcell"
+              >
                 <input
                   type="checkbox"
                   class="osdg-checkbox"

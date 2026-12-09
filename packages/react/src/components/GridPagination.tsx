@@ -1,14 +1,28 @@
+import { useCallback, useSyncExternalStore } from 'react';
 import type { GridStore } from '@zineddinebk/grid-core';
 
 interface GridPaginationProps<T> {
-  store: { getState: () => GridStore<T> };
-  pageCount: number;
-  rowCount: number;
+  store: { getState: () => GridStore<T>; subscribe?: (fn: () => void) => () => void };
+  pageCount?: number;
+  rowCount?: number;
 }
 
-export function GridPagination<T>({ store, pageCount, rowCount }: GridPaginationProps<T>) {
-  const state = store.getState();
+const noopSubscribe = () => () => {};
+
+export function GridPagination<T>({ store, pageCount: propPageCount, rowCount: propRowCount }: GridPaginationProps<T>) {
+  const subscribe = useCallback(
+    (cb: () => void) => (store.subscribe ? store.subscribe(cb) : noopSubscribe()),
+    [store],
+  );
+  const state = useSyncExternalStore(
+    subscribe,
+    () => store.getState(),
+    () => store.getState(),
+  );
+
   const safePageSize = Math.max(1, state.pagination.pageSize);
+  const rowCount = propRowCount ?? state.data.length;
+  const pageCount = propPageCount ?? state.pageCount ?? Math.max(1, Math.ceil(rowCount / safePageSize));
   const safePageIndex = Math.max(0, Math.min(state.pagination.pageIndex, Math.max(0, pageCount - 1)));
   const start = safePageIndex * safePageSize + 1;
   const end = Math.min((safePageIndex + 1) * safePageSize, rowCount);

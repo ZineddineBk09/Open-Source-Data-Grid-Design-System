@@ -120,7 +120,11 @@ export function GridHeader<T>({
     <thead className="osdg-header">
       <tr role="row">
         {enableRowSelection && (
-          <th className="osdg-header-cell" style={{ width: 48 }} role="columnheader">
+          <th
+            className={`osdg-header-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
+            style={{ width: 48, minWidth: 48, maxWidth: 48, left: 0 }}
+            role="columnheader"
+          >
             <input
               type="checkbox"
               className="osdg-checkbox"

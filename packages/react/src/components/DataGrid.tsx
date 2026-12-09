@@ -295,14 +295,8 @@ export function DataGrid<T>({
                     leftPinnedLastId={leftPinnedLastId}
                     rightPinnedFirstId={rightPinnedFirstId}
                     rowHeight={rowHeight}
+                    translateY={virtualRow.start}
                     onError={state.onError}
-                    style={{
-                      position: 'absolute',
-                      top: 0,
-                      left: 0,
-                      width: '100%',
-                      transform: `translateY(${virtualRow.start}px)`,
-                    }}
                   />
                 );
               })}

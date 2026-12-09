@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { DataGrid } from '../components/DataGrid';
+import { createGridStore } from '@zineddinebk/grid-core';
+import { DataGrid, GridPagination } from '../components/DataGrid';
 import { generateEmployees, employeeColumns } from '../data/sampleData';
 
 describe('DataGrid', () => {
@@ -256,5 +257,33 @@ describe('DataGrid', () => {
     const cb2 = screen.getByLabelText('Select row 2');
     fireEvent.click(cb2, { shiftKey: true });
     expect(onSelection).toHaveBeenLastCalledWith({ '1': true, '2': true, '3': true, '4': true });
+  });
+
+  it('updates standalone GridPagination via store subscription and pins selection column left', () => {
+    const data = generateEmployees(30);
+    const store = createGridStore({
+      data,
+      columns: employeeColumns,
+      getRowId: (r) => r.id,
+      initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
+    });
+
+    render(<GridPagination store={store} />);
+    expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
+
+    const { container } = render(
+      <DataGrid
+        data={data.slice(0, 3)}
+        columns={[{ ...employeeColumns[0], pin: 'left' }, ...employeeColumns.slice(1)]}
+        getRowId={(r) => r.id}
+        enableRowSelection
+        height={300}
+      />,
+    );
+    const selTh = container.querySelector('thead th');
+    expect(selTh).toHaveClass('osdg-cell--pinned-left');
+    expect(selTh).toHaveStyle({ left: '0px' });
   });
 });

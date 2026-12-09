@@ -65,6 +65,7 @@ export interface DataRowProps<T> {
   leftPinnedLastId?: string;
   rightPinnedFirstId?: string;
   rowHeight: number;
+  translateY?: number;
   onError?: (error: unknown, context?: string) => void;
   style?: React.CSSProperties;
 }
@@ -87,18 +88,31 @@ export const DataRow = memo(function DataRowInner<T>({
   leftPinnedLastId,
   rightPinnedFirstId,
   rowHeight,
+  translateY,
   onError,
   style,
 }: DataRowProps<T>) {
   const shiftPressedRef = useRef(false);
   const isGroupingHeader = rowModel.type === 'group' && !rowModel.original;
   const isSelected = !!rowSelection[rowModel.id];
+  const rowStyle: React.CSSProperties =
+    translateY !== undefined
+      ? {
+          height: rowHeight,
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: '100%',
+          transform: `translateY(${translateY}px)`,
+          ...style,
+        }
+      : { height: rowHeight, ...style };
 
   if (isGroupingHeader) {
     return (
       <tr
         className="osdg-row osdg-row--group"
-        style={{ height: rowHeight, ...style }}
+        style={rowStyle}
         role="row"
       >
         <td
@@ -122,12 +136,16 @@ export const DataRow = memo(function DataRowInner<T>({
   return (
     <tr
       className={`osdg-row ${isSelected ? 'osdg-row--selected' : ''}`}
-      style={{ height: rowHeight, ...style }}
+      style={rowStyle}
       role="row"
       aria-selected={isSelected}
     >
       {enableRowSelection && (
-        <td className="osdg-cell" style={{ width: 48, textAlign: 'center' }} role="gridcell">
+        <td
+          className={`osdg-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
+          style={{ width: 48, minWidth: 48, maxWidth: 48, left: 0, textAlign: 'center' }}
+          role="gridcell"
+        >
           <input
             type="checkbox"
             className="osdg-checkbox"
