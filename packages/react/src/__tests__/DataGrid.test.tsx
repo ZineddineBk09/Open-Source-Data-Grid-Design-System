@@ -379,4 +379,26 @@ describe('DataGrid', () => {
       { rowId: data[0].id, columnId: 'salary', previousValue: undefined, nextValue: 99999 },
     ]);
   });
+
+  it('renders group counts/aggregations and sticky summary footer row', () => {
+    const data = generateEmployees(4);
+    const aggCols = employeeColumns.map((c) =>
+      c.id === 'salary' ? { ...c, aggregate: 'sum' as const, aggregateLabel: 'Total' } : c,
+    );
+    const expectedSum = data.reduce((s, r) => s + r.salary, 0);
+    const { container } = render(
+      <DataGrid
+        data={data}
+        columns={aggCols}
+        getRowId={(r) => r.id}
+        enableGrouping
+        grouping={['department']}
+        height={400}
+      />,
+    );
+
+    const footer = container.querySelector('tfoot.osdg-footer');
+    expect(footer).toBeInTheDocument();
+    expect(footer).toHaveTextContent(`Total: ${expectedSum}`);
+  });
 });

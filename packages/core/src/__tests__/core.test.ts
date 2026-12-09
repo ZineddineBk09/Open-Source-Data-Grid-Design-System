@@ -519,4 +519,28 @@ describe('tree data, selectors, filters, and comparators', () => {
     store.getState().discardAllEdits();
     expect(store.getState().getPendingChanges()).toEqual({});
   });
+
+  it('computes group rollups and table summary aggregations', () => {
+    const aggCols: ColumnDef<Employee>[] = columns.map((c) =>
+      c.id === 'salary'
+        ? { ...c, aggregate: 'sum' as const, aggregateLabel: 'Total' }
+        : c.id === 'name'
+          ? { ...c, aggregate: 'count' as const }
+          : c,
+    );
+    const store = createGridStore({
+      data,
+      columns: aggCols,
+      getRowId: (r) => r.id,
+      enableGrouping: true,
+      grouping: ['department'],
+    });
+
+    const res = processGridData(store.getState());
+    expect(res.summary.salary).toBe(480000);
+    expect(res.summary.name).toBe(5);
+    const engGroup = res.rows.find((r) => r.type === 'group' && r.groupValue === 'Engineering');
+    expect(engGroup?.groupCount).toBe(2);
+    expect(engGroup?.aggregations?.salary).toBe(230000);
+  });
 });

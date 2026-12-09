@@ -113,6 +113,11 @@ export const DataRow = memo(function DataRowInner<T>({
       : { height: rowHeight, ...style };
 
   if (isGroupingHeader) {
+    const aggEntries = rowModel.aggregations
+      ? columns
+          .filter((c) => rowModel.aggregations?.[c.id] !== undefined)
+          .map((c) => `${c.aggregateLabel ?? c.header}: ${String(rowModel.aggregations![c.id])}`)
+      : [];
     return (
       <tr
         className="osdg-row osdg-row--group"
@@ -127,7 +132,17 @@ export const DataRow = memo(function DataRowInner<T>({
           role="gridcell"
         >
           <span style={{ marginRight: 8 }}>{rowModel.isExpanded !== false ? '▼' : '▶'}</span>
-          {String(rowModel.groupValue ?? rowModel.id)}
+          <span>{String(rowModel.groupValue ?? rowModel.id)}</span>
+          {rowModel.groupCount != null && (
+            <span style={{ marginLeft: 8, opacity: 0.7, fontWeight: 400 }}>
+              ({rowModel.groupCount})
+            </span>
+          )}
+          {aggEntries.length > 0 && (
+            <span style={{ marginLeft: 12, opacity: 0.75, fontWeight: 400, fontSize: '0.9em' }}>
+              {aggEntries.join(' · ')}
+            </span>
+          )}
         </td>
       </tr>
     );

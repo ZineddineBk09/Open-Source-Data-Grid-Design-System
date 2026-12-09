@@ -34,6 +34,7 @@ export interface DataGridProps<T> extends GridOptions<T> {
   showPagination?: boolean;
   showColumnFilters?: boolean;
   showColumnChooser?: boolean;
+  showSummaryFooter?: boolean;
   showUndoRedo?: boolean;
   isLoading?: boolean;
   store?: GridStoreInstance<T>;
@@ -47,6 +48,7 @@ const props = withDefaults(defineProps<DataGridProps<T>>(), {
   showPagination: true,
   showColumnFilters: true,
   showColumnChooser: true,
+  showSummaryFooter: undefined,
   showUndoRedo: true,
   isLoading: false,
   store: undefined,
@@ -137,6 +139,9 @@ const pinOffsets = computed(() => {
 
 const canUndo = computed(() => state.value.editHistory.past.length > 0);
 const canRedo = computed(() => state.value.editHistory.future.length > 0);
+const hasSummaryFooter = computed(
+  () => props.showSummaryFooter ?? columns.value.some((c) => c.aggregate != null),
+);
 const pendingCount = computed(() =>
   Object.values(state.value.pendingEdits).reduce(
     (sum, cols) => sum + Object.keys(cols).length,
@@ -591,6 +596,9 @@ function reorderColumn(targetColumnId: string) {
               >
                 {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
                 {{ processed.rows[vItem.index].groupValue }}
+                <span v-if="processed.rows[vItem.index].groupCount != null" style="margin-left: 8px; opacity: 0.7; font-weight: 400">
+                  ({{ processed.rows[vItem.index].groupCount }})
+                </span>
               </td>
             </template>
             <template v-else>
@@ -709,6 +717,26 @@ function reorderColumn(targetColumnId: string) {
             </template>
           </tr>
         </tbody>
+        <tfoot v-if="hasSummaryFooter" class="osdg-footer">
+          <tr role="row">
+            <td
+              v-if="enableRowSelection"
+              :class="['osdg-cell', 'osdg-cell--pinned-left', !leftPinnedLastId ? 'osdg-cell--pinned-left-last' : '']"
+              style="width: 48px; min-width: 48px; max-width: 48px; left: 0"
+            />
+            <td
+              v-for="col in columns"
+              :key="col.id"
+              :class="['osdg-cell', pinClass(col.id)]"
+              :style="cellPinStyle(col.id, getColumnSize(col, state.columnSizing))"
+              role="gridcell"
+            >
+              <template v-if="processed.summary[col.id] !== undefined && processed.summary[col.id] !== null">
+                {{ col.aggregateLabel ? `${col.aggregateLabel}: ` : '' }}{{ processed.summary[col.id] }}
+              </template>
+            </td>
+          </tr>
+        </tfoot>
       </table>
     </div>
 

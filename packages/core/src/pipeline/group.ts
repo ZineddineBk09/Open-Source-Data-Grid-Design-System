@@ -7,6 +7,47 @@ export function buildGroupKey(values: unknown[]): string {
   );
 }
 
+export function computeAggregation<T>(rows: T[], column: ColumnDef<T>): unknown {
+  if (!column.aggregate) return undefined;
+  const values = rows.map((r) => getCellValue(r, column));
+  if (typeof column.aggregate === 'function') {
+    return column.aggregate(values, rows);
+  }
+
+  if (column.aggregate === 'count') {
+    return values.filter((v) => v != null && v !== '').length;
+  }
+
+  const nums = values
+    .map((v) => (typeof v === 'number' ? v : Number(v)))
+    .filter((n) => Number.isFinite(n));
+  if (nums.length === 0) return null;
+
+  switch (column.aggregate) {
+    case 'sum':
+      return nums.reduce((acc, n) => acc + n, 0);
+    case 'avg':
+      return nums.reduce((acc, n) => acc + n, 0) / nums.length;
+    case 'min':
+      return Math.min(...nums);
+    case 'max':
+      return Math.max(...nums);
+  }
+}
+
+export function computeAggregations<T>(
+  rows: T[],
+  columns: ColumnDef<T>[],
+): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const col of columns) {
+    if (col.aggregate) {
+      result[col.id] = computeAggregation(rows, col);
+    }
+  }
+  return result;
+}
+
 function getBucketKey(value: unknown): string {
   if (value === undefined) return '__osdg_undefined__';
   if (value === null) return '__osdg_null__';
@@ -82,6 +123,8 @@ export function applyGrouping<T>(
         depth: level,
         groupValue,
         groupColumnId,
+        groupCount: groupRows_.length,
+        aggregations: computeAggregations(groupRows_, columns),
         isExpanded,
       });
 

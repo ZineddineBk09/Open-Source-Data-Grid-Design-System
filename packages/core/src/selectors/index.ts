@@ -1,6 +1,6 @@
 import type { GridState, RowModel } from '../types';
 import { applyFilters, filterTreeData } from '../pipeline/filter';
-import { applyGrouping } from '../pipeline/group';
+import { applyGrouping, computeAggregations } from '../pipeline/group';
 import { applyPagination } from '../pipeline/paginate';
 import { applySorting, sortTreeData } from '../pipeline/sort';
 import { flattenTreeData } from '../pipeline/tree';
@@ -9,6 +9,7 @@ export interface ProcessedGridResult<T> {
   rows: RowModel<T>[];
   flatData: T[];
   rowMap: Map<string, T>;
+  summary: Record<string, unknown>;
   pageCount: number;
   rowCount: number;
 }
@@ -102,6 +103,7 @@ export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> 
   }
 
   const rowMap = buildRowMap(rows);
+  const summary = computeAggregations(data, state.columns);
 
   if (!state.manualPagination) {
     const paginated = applyPagination(rows, state.pagination);
@@ -109,6 +111,7 @@ export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> 
       rows: paginated.rows,
       flatData: data,
       rowMap,
+      summary,
       pageCount: paginated.pageCount,
       rowCount: paginated.rowCount,
     };
@@ -118,6 +121,7 @@ export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> 
     rows,
     flatData: data,
     rowMap,
+    summary,
     pageCount: state.pageCount ?? 1,
     rowCount: data.length,
   };
@@ -153,6 +157,8 @@ export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridR
   let prevPagination: GridState<T>['pagination'] | undefined;
   let prevManualPagination: boolean | undefined;
   let prevPageCount: number | undefined;
+  let prevColsForSummary: GridState<T>['columns'] | undefined;
+  let cachedSummary: Record<string, unknown> = {};
   let cachedResult: ProcessedGridResult<T> | undefined;
 
   let prevTreeSubRows: GridState<T>['getSubRows'] | undefined;
@@ -284,15 +290,18 @@ export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridR
     const pageChanged =
       !cachedResult ||
       cachedRows !== prevRowsForPage ||
+      state.columns !== prevColsForSummary ||
       state.pagination !== prevPagination ||
       state.manualPagination !== prevManualPagination ||
       state.pageCount !== prevPageCount;
 
     if (pageChanged) {
       prevRowsForPage = cachedRows;
+      prevColsForSummary = state.columns;
       prevPagination = state.pagination;
       prevManualPagination = state.manualPagination;
       prevPageCount = state.pageCount;
+      cachedSummary = computeAggregations(cachedSorted, state.columns);
 
       if (!state.manualPagination) {
         const paginated = applyPagination(cachedRows, state.pagination);
@@ -300,6 +309,7 @@ export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridR
           rows: paginated.rows,
           flatData: cachedSorted,
           rowMap: cachedRowMap,
+          summary: cachedSummary,
           pageCount: paginated.pageCount,
           rowCount: paginated.rowCount,
         };
@@ -308,6 +318,7 @@ export function createGridPipeline<T>(): (state: GridState<T>) => ProcessedGridR
           rows: cachedRows,
           flatData: cachedSorted,
           rowMap: cachedRowMap,
+          summary: cachedSummary,
           pageCount: state.pageCount ?? 1,
           rowCount: cachedSorted.length,
         };

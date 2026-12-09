@@ -402,3 +402,12 @@
   outline: 2px solid rgb(239 68 68);
   outline-offset: -2px;
 }
+
+.osdg-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  background-color: var(--osdg-bg-header);
+  border-top: 2px solid var(--osdg-border-color);
+  font-weight: 600;
+}

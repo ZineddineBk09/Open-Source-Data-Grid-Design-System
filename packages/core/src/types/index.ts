@@ -35,6 +35,8 @@ export interface CellContext<T> {
 
 export type ColumnDataType = 'string' | 'number' | 'boolean' | 'date' | 'enum';
 
+export type AggregationType = 'sum' | 'avg' | 'min' | 'max' | 'count';
+
 export interface ColumnDef<T> {
   id: string;
   accessorKey?: keyof T & string;
@@ -45,6 +47,8 @@ export interface ColumnDef<T> {
   valueFormatter?: (ctx: CellContext<T>) => string;
   filterOptions?: string[];
   validate?: (value: unknown, row: T) => string | null;
+  aggregate?: AggregationType | ((values: unknown[], rows: T[]) => unknown);
+  aggregateLabel?: string;
   size?: number;
   minSize?: number;
   maxSize?: number;
@@ -71,6 +75,8 @@ export interface RowModel<T> {
   depth: number;
   groupValue?: unknown;
   groupColumnId?: string;
+  groupCount?: number;
+  aggregations?: Record<string, unknown>;
   subRows?: RowModel<T>[];
   isExpanded?: boolean;
 }

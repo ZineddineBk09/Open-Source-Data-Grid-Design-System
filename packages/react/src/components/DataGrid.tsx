@@ -30,6 +30,7 @@ export interface DataGridProps<T> extends GridOptions<T> {
   showToolbar?: boolean;
   showPagination?: boolean;
   showColumnFilters?: boolean;
+  showSummaryFooter?: boolean;
   isLoading?: boolean;
   errorOverlay?: ReactNode;
   onRetry?: () => void;
@@ -48,6 +49,7 @@ export function DataGrid<T>({
   showToolbar = true,
   showPagination = true,
   showColumnFilters = true,
+  showSummaryFooter,
   isLoading = false,
   errorOverlay,
   onRetry,
@@ -218,6 +220,7 @@ export function DataGrid<T>({
   }, [columns, state.columnSizing, enableRowSelection]);
 
   const activeError = gridOptions.error ?? state.error;
+  const hasSummaryFooter = showSummaryFooter ?? columns.some((c) => c.aggregate != null);
 
   return (
     <div
@@ -317,6 +320,43 @@ export function DataGrid<T>({
                 );
               })}
             </tbody>
+            {hasSummaryFooter && (
+              <tfoot className="osdg-footer">
+                <tr role="row">
+                  {enableRowSelection && (
+                    <td
+                      className={`osdg-cell osdg-cell--pinned-left ${!leftPinnedLastId ? 'osdg-cell--pinned-left-last' : ''}`}
+                      style={{ width: 48, minWidth: 48, maxWidth: 48, left: 0 }}
+                    />
+                  )}
+                  {columns.map((column) => {
+                    const width = getColumnSize(column, state.columnSizing);
+                    const val = processed.summary[column.id];
+                    const pinLeft = pinOffsets[`left-${column.id}`];
+                    const pinRight = pinOffsets[`right-${column.id}`];
+                    let pinClass = '';
+                    const style: React.CSSProperties = { width, minWidth: width, maxWidth: width };
+                    if (pinLeft != null) {
+                      pinClass = 'osdg-cell--pinned-left';
+                      if (column.id === leftPinnedLastId) pinClass += ' osdg-cell--pinned-left-last';
+                      style.left = pinLeft;
+                    }
+                    if (pinRight != null) {
+                      pinClass = 'osdg-cell--pinned-right';
+                      if (column.id === rightPinnedFirstId) pinClass += ' osdg-cell--pinned-right-first';
+                      style.right = pinRight;
+                    }
+                    return (
+                      <td key={column.id} className={`osdg-cell ${pinClass}`} style={style} role="gridcell">
+                        {val !== undefined && val !== null
+                          ? `${column.aggregateLabel ? `${column.aggregateLabel}: ` : ''}${String(val)}`
+                          : ''}
+                      </td>
+                    );
+                  })}
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </GridErrorBoundary>
