@@ -621,4 +621,36 @@ describe('tree data, selectors, filters, and comparators', () => {
       globalThis.HTMLElement = orig;
     }
   });
+
+  it('records timestamped audit events with actorId for cell edits, batch commits, undo/redo, and exports', () => {
+    const events: import('../types').GridAuditEvent[] = [];
+    const store = createGridStore({
+      data,
+      columns,
+      getRowId: (r) => r.id,
+      batchEditMode: true,
+      auditActorId: 'user-42',
+      onAuditEvent: (evt) => events.push(evt),
+    });
+
+    store.getState().commitCellEdit('1', 'name', 'Alice A.', 'Alice');
+    store.getState().undo();
+    store.getState().redo();
+    store.getState().commitAllEdits();
+    store.getState().recordAuditEvent('export', { mode: 'csv', rowCount: 5 });
+
+    expect(events.map((e) => e.type)).toEqual([
+      'cellEdit',
+      'undo',
+      'redo',
+      'batchCommit',
+      'export',
+    ]);
+    for (const evt of events) {
+      expect(evt.actorId).toBe('user-42');
+      expect(typeof evt.timestamp).toBe('number');
+    }
+    expect(store.getState().editHistory.past[0].actorId).toBe('user-42');
+    expect(typeof store.getState().editHistory.past[0].timestamp).toBe('number');
+  });
 });

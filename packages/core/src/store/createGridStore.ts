@@ -78,6 +78,8 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     csvDelimiter: options.csvDelimiter ?? ',',
     labels: resolveGridLabels(options.labels),
     dir: options.dir,
+    auditActorId: options.auditActorId,
+    onAuditEvent: options.onAuditEvent,
     onExport: options.onExport,
     enableTreeData: options.enableTreeData ?? !!options.getSubRows,
     manualPagination: options.manualPagination ?? false,
@@ -122,7 +124,22 @@ function reconcilePinning<T>(
 export function createGridStore<T>(options: GridOptions<T>) {
   const initialState = createInitialState(options);
 
-  return createStore<GridStore<T>>((set, get) => ({
+  return createStore<GridStore<T>>((set, get) => {
+    const emitAudit = (
+      type: import('../types').GridAuditEventType,
+      details: Record<string, unknown> = {},
+    ) => {
+      const handler = get().onAuditEvent;
+      if (!handler) return;
+      handler({
+        type,
+        timestamp: Date.now(),
+        actorId: get().auditActorId,
+        details,
+      });
+    };
+
+    return {
     ...initialState,
 
     syncOptions: (nextOptions) => {
@@ -183,6 +200,12 @@ export function createGridStore<T>(options: GridOptions<T>) {
       }
       if ('dir' in nextOptions && nextOptions.dir !== current.dir) {
         patch.dir = nextOptions.dir;
+      }
+      if ('auditActorId' in nextOptions && nextOptions.auditActorId !== current.auditActorId) {
+        patch.auditActorId = nextOptions.auditActorId;
+      }
+      if ('onAuditEvent' in nextOptions && nextOptions.onAuditEvent !== current.onAuditEvent) {
+        patch.onAuditEvent = nextOptions.onAuditEvent;
       }
       if ('onExport' in nextOptions && nextOptions.onExport !== current.onExport) {
         patch.onExport = nextOptions.onExport;
@@ -464,7 +487,13 @@ export function createGridStore<T>(options: GridOptions<T>) {
         const nextPending = { ...s.pendingEdits, [rowId]: rowEdits };
         const nextHistory =
           previousValue !== undefined
-            ? pushEdit(s.editHistory, { rowId, columnId, previousValue, nextValue })
+            ? pushEdit(s.editHistory, {
+                rowId,
+                columnId,
+                previousValue,
+                nextValue,
+                actorId: s.auditActorId,
+              })
             : s.editHistory;
         set({
           pendingEdits: nextPending,
@@ -472,14 +501,22 @@ export function createGridStore<T>(options: GridOptions<T>) {
           editHistory: nextHistory,
           editingCell: null,
         });
+        emitAudit('cellEdit', { rowId, columnId, previousValue, nextValue, staged: true });
         return;
       }
 
       const nextHistory =
         previousValue !== undefined
-          ? pushEdit(s.editHistory, { rowId, columnId, previousValue, nextValue })
+          ? pushEdit(s.editHistory, {
+              rowId,
+              columnId,
+              previousValue,
+              nextValue,
+              actorId: s.auditActorId,
+            })
           : s.editHistory;
       set({ editHistory: nextHistory, editErrors: nextErrors, editingCell: null });
+      emitAudit('cellEdit', { rowId, columnId, previousValue, nextValue, staged: false });
     },
 
     stageCellEdit: (rowId, columnId, nextValue, previousValue) => {
@@ -490,7 +527,13 @@ export function createGridStore<T>(options: GridOptions<T>) {
       const rowEdits = { ...(s.pendingEdits[rowId] ?? {}), [columnId]: nextValue };
       const nextHistory =
         previousValue !== undefined
-          ? pushEdit(s.editHistory, { rowId, columnId, previousValue, nextValue })
+          ? pushEdit(s.editHistory, {
+              rowId,
+              columnId,
+              previousValue,
+              nextValue,
+              actorId: s.auditActorId,
+            })
           : s.editHistory;
       set({
         pendingEdits: { ...s.pendingEdits, [rowId]: rowEdits },
@@ -498,6 +541,7 @@ export function createGridStore<T>(options: GridOptions<T>) {
         editHistory: nextHistory,
         editingCell: null,
       });
+      emitAudit('cellEdit', { rowId, columnId, previousValue, nextValue, staged: true });
     },
 
     setCellError: (rowId, columnId, error) => {
@@ -520,6 +564,7 @@ export function createGridStore<T>(options: GridOptions<T>) {
         }
       }
       set({ pendingEdits: {}, editErrors: {} });
+      emitAudit('batchCommit', { count: actions.length, edits: actions });
       return actions;
     },
 
@@ -538,23 +583,49 @@ export function createGridStore<T>(options: GridOptions<T>) {
     setError: (error) => set({ error }),
 
     pushEditHistory: (action: EditAction) => {
-      set({ editHistory: pushEdit(get().editHistory, action) });
+      set({
+        editHistory: pushEdit(get().editHistory, {
+          ...action,
+          actorId: action.actorId ?? get().auditActorId,
+        }),
+      });
+    },
+
+    recordAuditEvent: (type, details = {}) => {
+      emitAudit(type, details);
     },
 
     undo: () => {
       const { history, action } = undoEdit(get().editHistory);
-      if (action) set({ editHistory: history });
+      if (action) {
+        set({ editHistory: history });
+        emitAudit('undo', {
+          rowId: action.rowId,
+          columnId: action.columnId,
+          previousValue: action.previousValue,
+          nextValue: action.nextValue,
+        });
+      }
       return action;
     },
 
     redo: () => {
       const { history, action } = redoEdit(get().editHistory);
-      if (action) set({ editHistory: history });
+      if (action) {
+        set({ editHistory: history });
+        emitAudit('redo', {
+          rowId: action.rowId,
+          columnId: action.columnId,
+          previousValue: action.previousValue,
+          nextValue: action.nextValue,
+        });
+      }
       return action;
     },
 
     resetState: () => set(createInitialState(options)),
-  }));
+  };
+  });
 }
 
 export type GridStoreInstance<T> = ReturnType<typeof createGridStore<T>>;

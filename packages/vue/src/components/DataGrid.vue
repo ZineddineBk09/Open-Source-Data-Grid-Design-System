@@ -109,6 +109,8 @@ const gridOptions = computed(() => ({
   csvDelimiter: props.csvDelimiter,
   labels: props.labels,
   dir: props.dir,
+  auditActorId: props.auditActorId,
+  onAuditEvent: props.onAuditEvent,
 }));
 
 const { store, state, processed, orderedColumns, rowHeight } = useDataGrid(
@@ -337,14 +339,20 @@ async function handleExport() {
     .map(([id]) => id);
 
   if (s.onExport) {
+    const exportColumnIds = orderedCols
+      .filter((c) => c.enableExport !== false)
+      .map((c) => c.id);
+    s.recordAuditEvent('export', {
+      mode: 'server',
+      selectedCount: selectedIds.length,
+      columnIds: exportColumnIds,
+    });
     await s.onExport({
       sorting: s.sorting,
       columnFilters: s.columnFilters,
       globalFilter: s.globalFilter,
       selectedRowIds: selectedIds,
-      columnIds: orderedCols
-        .filter((c) => c.enableExport !== false)
-        .map((c) => c.id),
+      columnIds: exportColumnIds,
     });
     return;
   }
@@ -354,6 +362,13 @@ async function handleExport() {
     selectedIds.length > 0
       ? processed.value.flatData.filter((r, i) => selectedSet.has(s.getRowId(r, i)))
       : processed.value.flatData;
+  s.recordAuditEvent('export', {
+    mode: 'csv',
+    rowCount: rows.length,
+    columnIds: orderedCols
+      .filter((c) => c.enableExport !== false)
+      .map((c) => c.id),
+  });
   downloadCsv(exportToCsv(rows, orderedCols, { delimiter: s.csvDelimiter }), 'grid-export.csv');
 }
 

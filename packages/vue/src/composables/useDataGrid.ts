@@ -100,6 +100,12 @@ export function useDataGrid<T>(
         if (newOptions.dir !== oldOptions?.dir) {
           delta.dir = newOptions.dir;
         }
+        if (newOptions.auditActorId !== oldOptions?.auditActorId) {
+          delta.auditActorId = newOptions.auditActorId;
+        }
+        if (newOptions.onAuditEvent !== oldOptions?.onAuditEvent) {
+          delta.onAuditEvent = newOptions.onAuditEvent;
+        }
 
         if (Object.keys(delta).length > 0) {
           store.getState().syncOptions(delta);

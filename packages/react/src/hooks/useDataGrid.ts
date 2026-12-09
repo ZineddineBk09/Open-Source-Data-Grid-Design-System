@@ -91,6 +91,12 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
     if (prev.dir !== options.dir) {
       delta.dir = options.dir;
     }
+    if (prev.auditActorId !== options.auditActorId) {
+      delta.auditActorId = options.auditActorId;
+    }
+    if (prev.onAuditEvent !== options.onAuditEvent) {
+      delta.onAuditEvent = options.onAuditEvent;
+    }
 
     if (Object.keys(delta).length > 0) {
       store.getState().syncOptions(delta);

@@ -181,14 +181,20 @@ export function GridToolbar<T>({
                 .map(([id]) => id);
 
               if (s.onExport) {
+                const exportColumnIds = orderedCols
+                  .filter((c) => c.enableExport !== false)
+                  .map((c) => c.id);
+                s.recordAuditEvent('export', {
+                  mode: 'server',
+                  selectedCount: selectedIds.length,
+                  columnIds: exportColumnIds,
+                });
                 await s.onExport({
                   sorting: s.sorting,
                   columnFilters: s.columnFilters,
                   globalFilter: s.globalFilter,
                   selectedRowIds: selectedIds,
-                  columnIds: orderedCols
-                    .filter((c) => c.enableExport !== false)
-                    .map((c) => c.id),
+                  columnIds: exportColumnIds,
                 });
                 return;
               }
@@ -199,6 +205,13 @@ export function GridToolbar<T>({
                 selectedIds.length > 0
                   ? processedRows.filter((r, i) => selectedSet.has(s.getRowId(r, i)))
                   : processedRows;
+              s.recordAuditEvent('export', {
+                mode: 'csv',
+                rowCount: rows.length,
+                columnIds: orderedCols
+                  .filter((c) => c.enableExport !== false)
+                  .map((c) => c.id),
+              });
               const csv = exportToCsv(rows, orderedCols, { delimiter: s.csvDelimiter });
               downloadCsv(csv, 'grid-export.csv');
             }}

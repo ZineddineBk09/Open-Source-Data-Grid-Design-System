@@ -99,6 +99,15 @@ export interface ExportQuery {
   columnIds: string[];
 }
 
+export type GridAuditEventType = 'cellEdit' | 'batchCommit' | 'undo' | 'redo' | 'export';
+
+export interface GridAuditEvent {
+  type: GridAuditEventType;
+  timestamp: number;
+  actorId?: string;
+  details: Record<string, unknown>;
+}
+
 export interface GridOptions<T> {
   data: T[];
   columns: ColumnDef<T>[];
@@ -112,6 +121,8 @@ export interface GridOptions<T> {
   csvDelimiter?: string;
   labels?: Partial<import('../i18n').GridLabels>;
   dir?: 'ltr' | 'rtl' | 'auto';
+  auditActorId?: string;
+  onAuditEvent?: (event: GridAuditEvent) => void;
   onExport?: (query: ExportQuery) => void | Promise<void>;
   batchEditMode?: boolean;
   error?: unknown;
@@ -173,6 +184,8 @@ export interface GridState<T> {
   csvDelimiter: string;
   labels: import('../i18n').GridLabels;
   dir?: 'ltr' | 'rtl' | 'auto';
+  auditActorId?: string;
+  onAuditEvent?: (event: GridAuditEvent) => void;
   onExport?: (query: ExportQuery) => void | Promise<void>;
   enableTreeData: boolean;
   manualPagination: boolean;
@@ -256,6 +269,7 @@ export interface GridStoreActions<T> {
   setIsLoading: (isLoading: boolean) => void;
   setError: (error: unknown | null) => void;
   pushEditHistory: (action: import('../history/editHistory').EditAction) => void;
+  recordAuditEvent: (type: GridAuditEventType, details?: Record<string, unknown>) => void;
   undo: () => import('../history/editHistory').EditAction | null;
   redo: () => import('../history/editHistory').EditAction | null;
   resetState: () => void;

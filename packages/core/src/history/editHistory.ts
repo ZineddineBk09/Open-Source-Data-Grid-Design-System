@@ -3,6 +3,8 @@ export interface EditAction {
   columnId: string;
   previousValue: unknown;
   nextValue: unknown;
+  timestamp?: number;
+  actorId?: string;
 }
 
 export interface EditHistoryState {
@@ -19,7 +21,11 @@ export function pushEdit(
   action: EditAction,
   maxSize = 50,
 ): EditHistoryState {
-  const past = [...history.past, action].slice(-maxSize);
+  const enriched: EditAction = {
+    ...action,
+    timestamp: action.timestamp ?? Date.now(),
+  };
+  const past = [...history.past, enriched].slice(-maxSize);
   return { past, future: [] };
 }
 

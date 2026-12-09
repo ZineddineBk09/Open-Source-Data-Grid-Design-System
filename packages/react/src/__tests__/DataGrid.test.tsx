@@ -546,4 +546,39 @@ describe('DataGrid', () => {
     expect(html).toContain(data[0].name);
     expect(html).toContain(data[2].name);
   });
+
+  it('emits onAuditEvent on CSV export with actorId and timestamp', () => {
+    const data = generateEmployees(2);
+    const onAuditEvent = vi.fn();
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn(() => 'blob:mock-audit');
+    URL.revokeObjectURL = vi.fn();
+
+    render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns.slice(0, 2)}
+        getRowId={(r) => r.id}
+        auditActorId="auditor-1"
+        onAuditEvent={onAuditEvent}
+        height={300}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /export csv/i }));
+    expect(onAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'export',
+        actorId: 'auditor-1',
+        details: expect.objectContaining({
+          mode: 'csv',
+          rowCount: 2,
+        }),
+      }),
+    );
+
+    URL.createObjectURL = originalCreateObjectURL;
+    URL.revokeObjectURL = originalRevokeObjectURL;
+  });
 });
