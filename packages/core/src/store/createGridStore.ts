@@ -20,6 +20,7 @@ import type {
   PaginationState,
   SortingState,
 } from '../types';
+import { toggleSelectionRange } from '../pipeline/paginate';
 
 function defaultGetRowId<T>(row: T, index: number): string {
   return String((row as Record<string, unknown>).id ?? index);
@@ -58,6 +59,7 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     expandedTreeRows: options.initialState?.expandedTreeRows ?? {},
     editingCell: options.initialState?.editingCell ?? null,
     focusedCell: options.initialState?.focusedCell ?? null,
+    lastSelectedRowId: options.initialState?.lastSelectedRowId ?? null,
     density: options.initialState?.density ?? options.density ?? 'default',
     enableRowSelection: options.enableRowSelection ?? false,
     enableMultiRowSelection: options.enableMultiRowSelection ?? true,
@@ -274,7 +276,7 @@ export function createGridStore<T>(options: GridOptions<T>) {
       const isSelected = !!rowSelection[rowId];
 
       if (!enableMultiRowSelection) {
-        set({ rowSelection: isSelected ? {} : { [rowId]: true } });
+        set({ rowSelection: isSelected ? {} : { [rowId]: true }, lastSelectedRowId: rowId });
         return;
       }
 
@@ -284,7 +286,17 @@ export function createGridStore<T>(options: GridOptions<T>) {
       } else {
         next[rowId] = true;
       }
-      set({ rowSelection: next });
+      set({ rowSelection: next, lastSelectedRowId: rowId });
+    },
+
+    selectRowWithRange: (rowId, shiftKey, visibleRowIds) => {
+      const { rowSelection, lastSelectedRowId, enableMultiRowSelection } = get();
+      if (shiftKey && lastSelectedRowId && enableMultiRowSelection && visibleRowIds?.length) {
+        const next = toggleSelectionRange(rowSelection, visibleRowIds, lastSelectedRowId, rowId);
+        set({ rowSelection: next, lastSelectedRowId: rowId });
+        return;
+      }
+      get().toggleRowSelection(rowId);
     },
 
     setRowSelection: (rowSelection) => set({ rowSelection }),
@@ -313,6 +325,17 @@ export function createGridStore<T>(options: GridOptions<T>) {
     },
 
     setColumnOrder: (columnOrder) => set({ columnOrder }),
+
+    reorderColumn: (fromColumnId, toColumnId) => {
+      if (!fromColumnId || fromColumnId === toColumnId) return;
+      const order = [...get().columnOrder];
+      const fromIdx = order.indexOf(fromColumnId);
+      const toIdx = order.indexOf(toColumnId);
+      if (fromIdx === -1 || toIdx === -1) return;
+      order.splice(fromIdx, 1);
+      order.splice(toIdx, 0, fromColumnId);
+      set({ columnOrder: order });
+    },
 
     setColumnPinning: (pinning) =>
       set({ columnPinning: { ...get().columnPinning, ...pinning } }),
@@ -343,6 +366,15 @@ export function createGridStore<T>(options: GridOptions<T>) {
     },
 
     setEditingCell: (editingCell) => set({ editingCell }),
+
+    commitCellEdit: (rowId, columnId, nextValue, previousValue) => {
+      const s = get();
+      const nextHistory =
+        previousValue !== undefined
+          ? pushEdit(s.editHistory, { rowId, columnId, previousValue, nextValue })
+          : s.editHistory;
+      set({ editHistory: nextHistory, editingCell: null });
+    },
 
     setFocusedCell: (focusedCell) => set({ focusedCell }),
 

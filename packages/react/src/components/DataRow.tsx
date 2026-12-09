@@ -1,0 +1,238 @@
+import { memo, useRef, useState, type ReactNode } from 'react';
+import {
+  coerceCellValue,
+  getColumnSize,
+  isCellEditable,
+  safeGetCellValue,
+  type ColumnDef,
+  type RowModel,
+} from '@zineddinebk/grid-core';
+
+interface CellEditorProps<T> {
+  row: T;
+  column: ColumnDef<T>;
+  value: unknown;
+  onCommit: (value: unknown) => void;
+  onCancel: () => void;
+}
+
+function DefaultCellEditor<T>({ row, column, value, onCommit, onCancel }: CellEditorProps<T>) {
+  const [editValue, setEditValue] = useState(String(value ?? ''));
+  const cancelledRef = useRef(false);
+
+  const commit = () => {
+    if (cancelledRef.current) return;
+    onCommit(coerceCellValue(editValue, column, row, value));
+  };
+
+  return (
+    <input
+      className="osdg-input"
+      style={{ width: '100%' }}
+      value={editValue}
+      autoFocus
+      onChange={(e) => setEditValue(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          cancelledRef.current = true;
+          onCancel();
+        }
+      }}
+    />
+  );
+}
+
+export interface DataRowProps<T> {
+  rowModel: RowModel<T>;
+  rowIndex: number;
+  columns: ColumnDef<T>[];
+  columnSizing: Record<string, number>;
+  rowSelection: Record<string, boolean>;
+  enableRowSelection: boolean;
+  editingCell: { rowId: string; columnId: string } | null;
+  onToggleSelection: (rowId: string, shiftKey?: boolean) => void;
+  onStartEdit: (rowId: string, columnId: string) => void;
+  onCommitEdit: (rowId: string, columnId: string, value: unknown) => void;
+  onCancelEdit: () => void;
+  onToggleGroup: (groupId: string) => void;
+  onToggleTreeRow?: (rowId: string) => void;
+  pinOffsets: Record<string, number>;
+  leftPinnedLastId?: string;
+  rightPinnedFirstId?: string;
+  rowHeight: number;
+  onError?: (error: unknown, context?: string) => void;
+  style?: React.CSSProperties;
+}
+
+export const DataRow = memo(function DataRowInner<T>({
+  rowModel,
+  rowIndex,
+  columns,
+  columnSizing,
+  rowSelection,
+  enableRowSelection,
+  editingCell,
+  onToggleSelection,
+  onStartEdit,
+  onCommitEdit,
+  onCancelEdit,
+  onToggleGroup,
+  onToggleTreeRow,
+  pinOffsets,
+  leftPinnedLastId,
+  rightPinnedFirstId,
+  rowHeight,
+  onError,
+  style,
+}: DataRowProps<T>) {
+  const shiftPressedRef = useRef(false);
+  const isGroupingHeader = rowModel.type === 'group' && !rowModel.original;
+  const isSelected = !!rowSelection[rowModel.id];
+
+  if (isGroupingHeader) {
+    return (
+      <tr
+        className="osdg-row osdg-row--group"
+        style={{ height: rowHeight, ...style }}
+        role="row"
+      >
+        <td
+          className="osdg-cell"
+          colSpan={columns.length + (enableRowSelection ? 1 : 0)}
+          style={{ paddingLeft: `${12 + rowModel.depth * 20}px`, cursor: 'pointer' }}
+          onClick={() => onToggleGroup(rowModel.id)}
+          role="gridcell"
+        >
+          <span style={{ marginRight: 8 }}>{rowModel.isExpanded !== false ? '▼' : '▶'}</span>
+          {String(rowModel.groupValue ?? rowModel.id)}
+        </td>
+      </tr>
+    );
+  }
+
+  const row = rowModel.original!;
+  const isTreeParent = rowModel.type === 'group' && rowModel.original != null;
+  const depthPad = rowModel.depth * 20;
+
+  return (
+    <tr
+      className={`osdg-row ${isSelected ? 'osdg-row--selected' : ''}`}
+      style={{ height: rowHeight, ...style }}
+      role="row"
+      aria-selected={isSelected}
+    >
+      {enableRowSelection && (
+        <td className="osdg-cell" style={{ width: 48, textAlign: 'center' }} role="gridcell">
+          <input
+            type="checkbox"
+            className="osdg-checkbox"
+            checked={isSelected}
+            onClick={(e) => {
+              shiftPressedRef.current = e.shiftKey;
+            }}
+            onChange={() => {
+              onToggleSelection(rowModel.id, shiftPressedRef.current);
+              shiftPressedRef.current = false;
+            }}
+            aria-label={`Select row ${rowModel.id}`}
+          />
+        </td>
+      )}
+      {columns.map((column, colIndex) => {
+        const value = safeGetCellValue(row, column, onError);
+        const isEditing =
+          editingCell?.rowId === rowModel.id && editingCell?.columnId === column.id;
+        const width = getColumnSize(column, columnSizing);
+        const pinLeft = pinOffsets[`left-${column.id}`];
+        const pinRight = pinOffsets[`right-${column.id}`];
+        let pinClass = '';
+        const cellStyle: React.CSSProperties = { width, minWidth: width, maxWidth: width };
+        if (colIndex === 0) cellStyle.paddingLeft = `${12 + depthPad}px`;
+
+        if (pinLeft != null) {
+          pinClass = 'osdg-cell--pinned-left';
+          if (column.id === leftPinnedLastId) pinClass += ' osdg-cell--pinned-left-last';
+          cellStyle.left = pinLeft;
+        }
+        if (pinRight != null) {
+          pinClass = 'osdg-cell--pinned-right';
+          if (column.id === rightPinnedFirstId) pinClass += ' osdg-cell--pinned-right-first';
+          cellStyle.right = pinRight;
+        }
+
+        return (
+          <td
+            key={column.id}
+            className={`osdg-cell ${pinClass}`}
+            style={cellStyle}
+            role="gridcell"
+            onDoubleClick={() => {
+              if (isCellEditable(row, column, rowIndex)) {
+                onStartEdit(rowModel.id, column.id);
+              }
+            }}
+          >
+            {isEditing ? (
+              column.editCell ? (
+                column.editCell({
+                  row,
+                  rowIndex,
+                  columnId: column.id,
+                  value,
+                  getValue: () => value,
+                  onCommit: (v) => onCommitEdit(rowModel.id, column.id, v),
+                  onCancel: onCancelEdit,
+                }) as ReactNode
+              ) : (
+                <DefaultCellEditor
+                  row={row}
+                  column={column}
+                  value={value}
+                  onCommit={(v) => onCommitEdit(rowModel.id, column.id, v)}
+                  onCancel={onCancelEdit}
+                />
+              )
+            ) : column.cell ? (
+              (column.cell({
+                row,
+                rowIndex,
+                columnId: column.id,
+                value,
+                getValue: () => value,
+              }) as ReactNode)
+            ) : (
+              <>
+                {isTreeParent && colIndex === 0 && (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    style={{ marginRight: 8, cursor: 'pointer' }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleTreeRow?.(rowModel.id);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onToggleTreeRow?.(rowModel.id);
+                      }
+                    }}
+                    aria-label={rowModel.isExpanded !== false ? 'Collapse row' : 'Expand row'}
+                  >
+                    {rowModel.isExpanded !== false ? '▼' : '▶'}
+                  </span>
+                )}
+                {String(value ?? '')}
+              </>
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}) as <T>(props: DataRowProps<T>) => ReactNode;

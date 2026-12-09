@@ -84,4 +84,42 @@ describe('DataGrid', () => {
     await errWrapper.find('[role="alert"] button').trigger('click');
     expect(errWrapper.emitted('retry')).toBeTruthy();
   });
+
+  it('supports Shift-range selection, resize handles, full pagination, and keyboard navigation in Vue', async () => {
+    const data = generateEmployees(15);
+    const wrapper = mount(TypedDataGrid, {
+      props: {
+        data,
+        columns: employeeColumns,
+        getRowId: (row: Employee) => row.id,
+        enableRowSelection: true,
+        initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
+        height: 400,
+      },
+    });
+
+    expect(wrapper.findAll('.osdg-resize-handle').length).toBe(employeeColumns.length);
+    expect(wrapper.find('[aria-label="Rows per page"]').exists()).toBe(true);
+    expect(wrapper.find('[aria-label="Last page"]').exists()).toBe(true);
+
+    const cb1 = wrapper.find('[aria-label="Select row 1"]');
+    const cb4 = wrapper.find('[aria-label="Select row 4"]');
+    await cb1.trigger('click');
+    await cb1.trigger('change');
+    // Normal click on row 4 should NOT select rows 2 & 3
+    await cb4.trigger('click', { shiftKey: false });
+    await cb4.trigger('change');
+    const emits = wrapper.emitted('rowSelectionChange') as Array<[Record<string, boolean>]>;
+    expect(emits.at(-1)?.[0]).toEqual({ '1': true, '4': true });
+
+    // Shift+click on row 2 selects range 2..4
+    const cb2 = wrapper.find('[aria-label="Select row 2"]');
+    await cb2.trigger('click', { shiftKey: true });
+    await cb2.trigger('change');
+    expect(emits.at(-1)?.[0]).toEqual({ '1': true, '2': true, '3': true, '4': true });
+
+    // Keyboard Enter edits focused cell
+    await wrapper.find('[role="grid"]').trigger('keydown', { key: 'Enter' });
+    expect(wrapper.find('tbody tr td input.osdg-input').exists()).toBe(true);
+  });
 });

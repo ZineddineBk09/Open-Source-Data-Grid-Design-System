@@ -227,4 +227,34 @@ describe('DataGrid', () => {
     fireEvent.change(deptInput, { target: { value: 'Engineering' } });
     expect(screen.getByText('Page 1 of 1')).toBeInTheDocument();
   });
+
+  it('supports Shift+click range selection without triggering range on normal clicks', () => {
+    const data = generateEmployees(5);
+    const onSelection = vi.fn();
+    render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns}
+        getRowId={(r) => r.id}
+        enableRowSelection
+        height={400}
+        onRowSelectionChange={onSelection}
+      />,
+    );
+
+    const cb1 = screen.getByLabelText('Select row 1');
+    const cb4 = screen.getByLabelText('Select row 4');
+
+    fireEvent.click(cb1);
+    expect(onSelection).toHaveBeenLastCalledWith({ '1': true });
+
+    // Normal click on row 4 only toggles row 4 (not 2 and 3)
+    fireEvent.click(cb4);
+    expect(onSelection).toHaveBeenLastCalledWith({ '1': true, '4': true });
+
+    // Shift+click back to row 2 selects range 2..4
+    const cb2 = screen.getByLabelText('Select row 2');
+    fireEvent.click(cb2, { shiftKey: true });
+    expect(onSelection).toHaveBeenLastCalledWith({ '1': true, '2': true, '3': true, '4': true });
+  });
 });

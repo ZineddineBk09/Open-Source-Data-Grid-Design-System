@@ -122,6 +122,7 @@ export interface GridState<T> {
   expandedTreeRows: Record<string, boolean>;
   editingCell: EditingCell | null;
   focusedCell: FocusedCell | null;
+  lastSelectedRowId: string | null;
   density: Density;
   enableRowSelection: boolean;
   enableMultiRowSelection: boolean;
@@ -181,16 +182,19 @@ export interface GridStoreActions<T> {
   setPageSize: (pageSize: number) => void;
   setPageCount: (pageCount: number) => void;
   toggleRowSelection: (rowId: string) => void;
+  selectRowWithRange: (rowId: string, shiftKey: boolean, visibleRowIds?: string[]) => void;
   setRowSelection: (selection: Record<string, boolean>) => void;
   toggleAllRowsSelected: (rowIds: string[]) => void;
   setColumnSizing: (columnId: string, size: number) => void;
   setColumnOrder: (order: string[]) => void;
+  reorderColumn: (fromColumnId: string, toColumnId: string) => void;
   setColumnPinning: (pinning: Partial<ColumnPinningState>) => void;
   pinColumn: (columnId: string, position: 'left' | 'right' | false) => void;
   setGrouping: (grouping: string[]) => void;
   toggleGroupExpanded: (groupId: string) => void;
   toggleTreeRowExpanded: (rowId: string) => void;
   setEditingCell: (cell: EditingCell | null) => void;
+  commitCellEdit: (rowId: string, columnId: string, nextValue: unknown, previousValue?: unknown) => void;
   setFocusedCell: (cell: FocusedCell | null) => void;
   setDensity: (density: Density) => void;
   setIsLoading: (isLoading: boolean) => void;

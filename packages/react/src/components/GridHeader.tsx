@@ -1,0 +1,169 @@
+import type { ColumnDef, GridStore, RowModel } from '@zineddinebk/grid-core';
+import { getColumnSize } from '@zineddinebk/grid-core';
+import { useColumnResize } from '../hooks/useColumnResize';
+
+function SortIndicator({ direction }: { direction: 'asc' | 'desc' | false }) {
+  if (!direction) return <span style={{ opacity: 0.3, marginLeft: 4 }}>↕</span>;
+  return <span style={{ marginLeft: 4 }}>{direction === 'asc' ? '↑' : '↓'}</span>;
+}
+
+interface HeaderCellProps<T> {
+  column: ColumnDef<T>;
+  width: number;
+  sortDirection: 'asc' | 'desc' | false;
+  onSort: () => void;
+  store: { getState: () => GridStore<T> };
+  enableResizing: boolean;
+  pinClass?: string;
+  pinLeft?: number;
+  pinRight?: number;
+  draggable?: boolean;
+  onDragStart?: (e: React.DragEvent) => void;
+  onDragOver?: (e: React.DragEvent) => void;
+  onDrop?: (e: React.DragEvent) => void;
+}
+
+function HeaderCell<T>({
+  column,
+  width,
+  sortDirection,
+  onSort,
+  store,
+  enableResizing,
+  pinClass = '',
+  pinLeft,
+  pinRight,
+  draggable,
+  onDragStart,
+  onDragOver,
+  onDrop,
+}: HeaderCellProps<T>) {
+  const { onMouseDown } = useColumnResize({
+    columnId: column.id,
+    store: store as { getState: () => GridStore<unknown> },
+    minSize: column.minSize,
+    maxSize: column.maxSize,
+  });
+
+  const sortable = column.enableSorting !== false;
+  const style: React.CSSProperties = { width, minWidth: width, maxWidth: width };
+  if (pinLeft != null) style.left = pinLeft;
+  if (pinRight != null) style.right = pinRight;
+
+  return (
+    <th
+      className={`osdg-header-cell ${sortable ? 'osdg-header-cell--sortable' : ''} ${pinClass}`}
+      style={style}
+      onClick={sortable ? onSort : undefined}
+      role="columnheader"
+      aria-sort={
+        sortDirection === 'asc' ? 'ascending' : sortDirection === 'desc' ? 'descending' : 'none'
+      }
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
+      {column.header}
+      {sortable && <SortIndicator direction={sortDirection} />}
+      {enableResizing && column.enableResizing !== false && (
+        <div
+          className="osdg-resize-handle"
+          onMouseDown={onMouseDown}
+          onClick={(e) => e.stopPropagation()}
+          role="separator"
+          aria-orientation="vertical"
+        />
+      )}
+    </th>
+  );
+}
+
+export interface GridHeaderProps<T> {
+  columns: ColumnDef<T>[];
+  columnSizing: Record<string, number>;
+  enableRowSelection: boolean;
+  enableColumnResizing: boolean;
+  processedRows: RowModel<T>[];
+  rowSelection: Record<string, boolean>;
+  pinOffsets: Record<string, number>;
+  leftPinnedLastId?: string;
+  rightPinnedFirstId?: string;
+  store: { getState: () => GridStore<T> };
+  getSortDirection: (columnId: string) => 'asc' | 'desc' | false;
+  onToggleSelectAll: () => void;
+  onDragStart: (columnId: string) => void;
+  onDropColumn: (columnId: string) => void;
+}
+
+export function GridHeader<T>({
+  columns,
+  columnSizing,
+  enableRowSelection,
+  enableColumnResizing,
+  processedRows,
+  rowSelection,
+  pinOffsets,
+  leftPinnedLastId,
+  rightPinnedFirstId,
+  store,
+  getSortDirection,
+  onToggleSelectAll,
+  onDragStart,
+  onDropColumn,
+}: GridHeaderProps<T>) {
+  const selectableRows = processedRows.filter((r) => r.original != null);
+  const allSelected =
+    selectableRows.length > 0 && selectableRows.every((r) => rowSelection[r.id]);
+
+  return (
+    <thead className="osdg-header">
+      <tr role="row">
+        {enableRowSelection && (
+          <th className="osdg-header-cell" style={{ width: 48 }} role="columnheader">
+            <input
+              type="checkbox"
+              className="osdg-checkbox"
+              checked={allSelected}
+              onChange={onToggleSelectAll}
+              aria-label="Select all rows"
+            />
+          </th>
+        )}
+        {columns.map((column) => {
+          const width = getColumnSize(column, columnSizing);
+          const pinLeft = pinOffsets[`left-${column.id}`];
+          const pinRight = pinOffsets[`right-${column.id}`];
+          let pinClass = '';
+          if (pinLeft != null) {
+            pinClass = 'osdg-cell--pinned-left';
+            if (column.id === leftPinnedLastId) pinClass += ' osdg-cell--pinned-left-last';
+          }
+          if (pinRight != null) {
+            pinClass = 'osdg-cell--pinned-right';
+            if (column.id === rightPinnedFirstId) pinClass += ' osdg-cell--pinned-right-first';
+          }
+
+          return (
+            <HeaderCell
+              key={column.id}
+              column={column}
+              width={width}
+              sortDirection={getSortDirection(column.id)}
+              onSort={() => store.getState().toggleSorting(column.id, true)}
+              store={store}
+              enableResizing={enableColumnResizing}
+              pinClass={pinClass}
+              pinLeft={pinLeft}
+              pinRight={pinRight}
+              draggable
+              onDragStart={() => onDragStart(column.id)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={() => onDropColumn(column.id)}
+            />
+          );
+        })}
+      </tr>
+    </thead>
+  );
+}

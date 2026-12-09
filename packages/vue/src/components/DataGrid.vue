@@ -7,13 +7,13 @@ import {
   coerceCellValue,
   isCellEditable,
   getVirtualItems,
-  toggleSelectionRange,
   exportToCsv,
   downloadCsv,
   getSelectedRows,
   themeToCssVars,
   defaultDarkTheme,
   isEditableElement,
+  handleGridKeyCommand,
   type GridOptions,
   type GridStoreInstance,
   type Density,
@@ -22,7 +22,9 @@ import {
   type ColumnDef,
 } from '@zineddinebk/grid-core';
 import { useDataGrid } from '../composables/useDataGrid';
+import { useColumnResize } from '../composables/useColumnResize';
 import ColumnFilterBar from './ColumnFilterBar.vue';
+import GridPagination from './GridPagination.vue';
 
 export interface DataGridProps<T> extends GridOptions<T> {
   dark?: boolean;
@@ -38,13 +40,16 @@ export interface DataGridProps<T> extends GridOptions<T> {
 
 const props = withDefaults(defineProps<DataGridProps<T>>(), {
   dark: false,
+  theme: undefined,
   height: 500,
   showToolbar: true,
   showPagination: true,
   showColumnFilters: true,
   showUndoRedo: true,
   isLoading: false,
+  store: undefined,
   enableRowSelection: false,
+  enableMultiRowSelection: true,
   enableColumnResizing: true,
   enableGlobalFilter: true,
   enableExport: true,
@@ -58,7 +63,7 @@ const emit = defineEmits<{
 
 const scrollRef = ref<HTMLElement | null>(null);
 const dragColumnId = ref<string | null>(null);
-const lastSelectedId = ref<string | null>(null);
+const shiftPressed = ref(false);
 const editValue = ref('');
 const editCancelled = ref(false);
 const editInputRef = ref<HTMLInputElement | null>(null);
@@ -91,6 +96,7 @@ const { store, state, processed, orderedColumns, rowHeight } = useDataGrid(
   gridOptions,
   props.store,
 );
+const { startResize } = useColumnResize(store);
 const columns = computed(() => orderedColumns.value.all);
 
 const densityClass = computed(() => {
@@ -145,28 +151,39 @@ function getSortDirection(columnId: string): 'asc' | 'desc' | false {
   return sort.desc ? 'desc' : 'asc';
 }
 
-function handleToggleSelection(rowId: string) {
-  if (lastSelectedId.value && state.value.enableMultiRowSelection) {
-    const ids = processed.value.rows.filter((r: RowModel<T>) => r.type === 'data').map((r) => r.id);
-    const next = toggleSelectionRange(state.value.rowSelection, ids, lastSelectedId.value, rowId);
-    store.getState().setRowSelection(next);
-  } else {
-    store.getState().toggleRowSelection(rowId);
-  }
-  lastSelectedId.value = rowId;
+function getAriaSort(columnId: string): 'ascending' | 'descending' | 'none' {
+  const dir = getSortDirection(columnId);
+  if (dir === 'asc') return 'ascending';
+  if (dir === 'desc') return 'descending';
+  return 'none';
+}
+
+function handleToggleSelection(rowId: string, shiftKey = false) {
+  const ids = processed.value.rows
+    .filter((r: RowModel<T>) => r.original != null)
+    .map((r) => r.id);
+  store.getState().selectRowWithRange(rowId, shiftKey, ids);
+  emit('rowSelectionChange', store.getState().rowSelection);
+}
+
+function handleToggleSelectAll() {
+  const ids = processed.value.rows
+    .filter((r: RowModel<T>) => r.original != null)
+    .map((r) => r.id);
+  store.getState().toggleAllRowsSelected(ids);
   emit('rowSelectionChange', store.getState().rowSelection);
 }
 
 function startEdit(
-  _rowId: string,
-  _columnId: string,
+  rowId: string,
+  columnId: string,
   value: unknown,
   row?: T | null,
   col?: ColumnDef<T>,
 ) {
   if (row && col && !isCellEditable(row, col)) return;
   editCancelled.value = false;
-  store.getState().setEditingCell({ rowId: _rowId, columnId: _columnId });
+  store.getState().setEditingCell({ rowId, columnId });
   editValue.value = String(value ?? '');
   nextTick(() => {
     const el = Array.isArray(editInputRef.value) ? editInputRef.value[0] : editInputRef.value;
@@ -187,18 +204,13 @@ function commitEdit(rowId: string, columnId: string) {
   const row = processed.value.rowMap.get(rowId);
   const col = state.value.columns.find((c) => c.id === columnId) as ColumnDef<T> | undefined;
   let nextValue: unknown = editValue.value;
+  let prev: unknown;
   if (row && col) {
-    const prev = getCellValue(row as T, col);
+    prev = getCellValue(row as T, col);
     nextValue = coerceCellValue(editValue.value, col, row as T, prev);
-    store.getState().pushEditHistory({
-      rowId,
-      columnId,
-      previousValue: prev,
-      nextValue,
-    });
   }
+  store.getState().commitCellEdit(rowId, columnId, nextValue, prev);
   emit('cellEdit', rowId, columnId, nextValue);
-  store.getState().setEditingCell(null);
 }
 
 function handleUndo() {
@@ -230,6 +242,7 @@ function cellPinStyle(colId: string, width: number) {
   const style: Record<string, string> = {
     width: `${width}px`,
     minWidth: `${width}px`,
+    maxWidth: `${width}px`,
   };
   const left = pinOffsets.value[`left-${colId}`];
   const right = pinOffsets.value[`right-${colId}`];
@@ -256,47 +269,32 @@ function handleExport() {
 function handleKeyDown(e: KeyboardEvent) {
   if (isEditableElement(e.target)) return;
 
-  const s = state.value;
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) {
-    e.preventDefault();
-    handleUndo();
-    return;
-  }
-  if ((e.ctrlKey || e.metaKey) && (e.key === 'Z' || (e.key === 'z' && e.shiftKey))) {
-    e.preventDefault();
-    handleRedo();
-    return;
-  }
-  const focused = s.focusedCell ?? { rowIndex: 0, columnIndex: 0 };
+  const { handled } = handleGridKeyCommand({
+    key: e.key,
+    ctrlKey: e.ctrlKey || e.metaKey,
+    shiftKey: e.shiftKey,
+    store,
+    processedRows: processed.value.rows,
+    orderedColumns: columns.value as ColumnDef<T>[],
+    onEdit: (rowId, columnId) => {
+      const row = processed.value.rowMap.get(rowId);
+      const col = columns.value.find((c) => c.id === columnId) as ColumnDef<T> | undefined;
+      if (row && col) {
+        startEdit(rowId, columnId, getCellValue(row as T, col), row as T, col);
+      }
+    },
+    onUndo: handleUndo,
+    onRedo: handleRedo,
+  });
 
-  if (e.key === 'ArrowDown') {
+  if (handled) {
     e.preventDefault();
-    store.getState().setFocusedCell({
-      rowIndex: Math.min(processed.value.rows.length - 1, focused.rowIndex + 1),
-      columnIndex: focused.columnIndex,
-    });
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault();
-    store.getState().setFocusedCell({
-      rowIndex: Math.max(0, focused.rowIndex - 1),
-      columnIndex: focused.columnIndex,
-    });
-  } else if (e.key === ' ' && s.enableRowSelection) {
-    e.preventDefault();
-    const row = processed.value.rows[focused.rowIndex];
-    if (row?.type === 'data') handleToggleSelection(row.id);
   }
 }
 
 function reorderColumn(targetColumnId: string) {
   if (!dragColumnId.value || dragColumnId.value === targetColumnId) return;
-  const order = [...state.value.columnOrder];
-  const fromIdx = order.indexOf(dragColumnId.value);
-  const toIdx = order.indexOf(targetColumnId);
-  if (fromIdx === -1 || toIdx === -1) return;
-  order.splice(fromIdx, 1);
-  order.splice(toIdx, 0, dragColumnId.value);
-  store.getState().setColumnOrder(order);
+  store.getState().reorderColumn(dragColumnId.value, targetColumnId);
   dragColumnId.value = null;
 }
 </script>
@@ -306,28 +304,36 @@ function reorderColumn(targetColumnId: string) {
     :class="['osdg-grid', dark ? 'osdg-grid--dark' : '', densityClass]"
     :style="{ height: typeof height === 'number' ? `${height}px` : height, ...gridThemeStyle }"
     role="grid"
-    tabindex="0"
+    :aria-rowcount="processed.rowCount"
+    :aria-colcount="columns.length"
     :aria-busy="isLoading || state.isLoading"
+    tabindex="0"
     @keydown="handleKeyDown"
   >
     <div v-if="showToolbar" class="osdg-toolbar-wrap">
-      <div class="osdg-toolbar" role="toolbar">
+      <div class="osdg-toolbar" role="toolbar" aria-label="Grid toolbar">
         <slot name="toolbar">
           <input
             v-if="state.enableGlobalFilter"
             type="search"
             class="osdg-input"
             placeholder="Search all columns..."
+            aria-label="Global search"
             :value="state.globalFilter"
             @input="store.getState().setGlobalFilter(($event.target as HTMLInputElement).value)"
           />
           <div style="flex: 1" />
           <template v-if="showUndoRedo">
-            <button type="button" class="osdg-btn" :disabled="!canUndo" @click="handleUndo">↶ Undo</button>
-            <button type="button" class="osdg-btn" :disabled="!canRedo" @click="handleRedo">↷ Redo</button>
+            <button type="button" class="osdg-btn" :disabled="!canUndo" aria-label="Undo" @click="handleUndo">
+              ↶ Undo
+            </button>
+            <button type="button" class="osdg-btn" :disabled="!canRedo" aria-label="Redo" @click="handleRedo">
+              ↷ Redo
+            </button>
           </template>
           <select
             class="osdg-input"
+            aria-label="Row density"
             :value="state.density"
             @change="store.getState().setDensity(($event.target as HTMLSelectElement).value as Density)"
           >
@@ -335,7 +341,9 @@ function reorderColumn(targetColumnId: string) {
             <option value="default">Default</option>
             <option value="comfortable">Comfortable</option>
           </select>
-          <button v-if="state.enableExport" type="button" class="osdg-btn osdg-btn--primary" @click="handleExport">Export CSV</button>
+          <button v-if="state.enableExport" type="button" class="osdg-btn osdg-btn--primary" @click="handleExport">
+            Export CSV
+          </button>
         </slot>
       </div>
       <ColumnFilterBar
@@ -346,7 +354,7 @@ function reorderColumn(targetColumnId: string) {
     </div>
 
     <div ref="scrollRef" class="osdg-table-wrapper" style="position: relative" @scroll="onScroll">
-      <div v-if="isLoading || state.isLoading" class="osdg-loading-overlay" role="status">
+      <div v-if="isLoading || state.isLoading" class="osdg-loading-overlay" role="status" aria-live="polite">
         <div class="osdg-loading-spinner" />
         Loading...
       </div>
@@ -363,25 +371,23 @@ function reorderColumn(targetColumnId: string) {
               <input
                 type="checkbox"
                 class="osdg-checkbox"
+                aria-label="Select all rows"
                 :checked="
-                  processed.rows.filter((r: RowModel<T>) => r.type === 'data').length > 0 &&
-                  processed.rows.filter((r: RowModel<T>) => r.type === 'data').every((r) => state.rowSelection[r.id])
+                  processed.rows.filter((r: RowModel<T>) => r.original != null).length > 0 &&
+                  processed.rows.filter((r: RowModel<T>) => r.original != null).every((r) => state.rowSelection[r.id])
                 "
-                @change="
-                  store.getState().toggleAllRowsSelected(
-                    processed.rows.filter((r: RowModel<T>) => r.type === 'data').map((r) => r.id),
-                  )
-                "
+                @change="handleToggleSelectAll()"
               />
             </th>
             <th
               v-for="col in columns"
               :key="col.id"
-              :class="['osdg-header-cell', 'osdg-header-cell--sortable', pinClass(col.id)]"
+              :class="['osdg-header-cell', col.enableSorting !== false ? 'osdg-header-cell--sortable' : '', pinClass(col.id)]"
               :style="cellPinStyle(col.id, getColumnSize(col, state.columnSizing))"
               role="columnheader"
+              :aria-sort="getAriaSort(col.id)"
               draggable="true"
-              @click="store.getState().toggleSorting(col.id, true)"
+              @click="col.enableSorting !== false ? store.getState().toggleSorting(col.id, true) : undefined"
               @dragstart="dragColumnId = col.id"
               @dragover.prevent
               @drop="reorderColumn(col.id)"
@@ -390,6 +396,14 @@ function reorderColumn(targetColumnId: string) {
               <span v-if="getSortDirection(col.id)" style="margin-left: 4px">
                 {{ getSortDirection(col.id) === 'asc' ? '↑' : '↓' }}
               </span>
+              <div
+                v-if="state.enableColumnResizing && col.enableResizing !== false"
+                class="osdg-resize-handle"
+                role="separator"
+                aria-orientation="vertical"
+                @mousedown="startResize($event, col.id, col.minSize, col.maxSize)"
+                @click.stop
+              />
             </th>
           </tr>
         </thead>
@@ -399,7 +413,7 @@ function reorderColumn(targetColumnId: string) {
             :key="processed.rows[vItem.index].id"
             :class="[
               'osdg-row',
-              processed.rows[vItem.index].type === 'group' ? 'osdg-row--group' : '',
+              processed.rows[vItem.index].type === 'group' && !processed.rows[vItem.index].original ? 'osdg-row--group' : '',
               state.rowSelection[processed.rows[vItem.index].id] ? 'osdg-row--selected' : '',
             ]"
             :style="{
@@ -411,10 +425,12 @@ function reorderColumn(targetColumnId: string) {
               transform: `translateY(${vItem.start}px)`,
             }"
             role="row"
+            :aria-selected="!!state.rowSelection[processed.rows[vItem.index].id]"
           >
             <template v-if="isGroupingHeader(processed.rows[vItem.index])">
               <td
                 class="osdg-cell"
+                role="gridcell"
                 :colspan="columns.length + (enableRowSelection ? 1 : 0)"
                 :style="{ paddingLeft: `${12 + processed.rows[vItem.index].depth * 20}px`, cursor: 'pointer' }"
                 @click="store.getState().toggleGroupExpanded(processed.rows[vItem.index].id)"
@@ -424,12 +440,14 @@ function reorderColumn(targetColumnId: string) {
               </td>
             </template>
             <template v-else>
-              <td v-if="enableRowSelection" class="osdg-cell" style="width: 48px; text-align: center">
+              <td v-if="enableRowSelection" class="osdg-cell" style="width: 48px; text-align: center" role="gridcell">
                 <input
                   type="checkbox"
                   class="osdg-checkbox"
+                  :aria-label="`Select row ${processed.rows[vItem.index].id}`"
                   :checked="!!state.rowSelection[processed.rows[vItem.index].id]"
-                  @change="handleToggleSelection(processed.rows[vItem.index].id)"
+                  @click="shiftPressed = $event.shiftKey"
+                  @change="handleToggleSelection(processed.rows[vItem.index].id, shiftPressed); shiftPressed = false"
                 />
               </td>
               <td
@@ -440,6 +458,7 @@ function reorderColumn(targetColumnId: string) {
                   ...cellPinStyle(col.id, getColumnSize(col, state.columnSizing)),
                   paddingLeft: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,
                 }"
+                role="gridcell"
                 @dblclick="
                   startEdit(
                     processed.rows[vItem.index].id,
@@ -456,7 +475,22 @@ function reorderColumn(targetColumnId: string) {
                     state.editingCell?.columnId === col.id
                   "
                 >
+                  <slot
+                    v-if="$slots[`edit-${col.id}`]"
+                    :name="`edit-${col.id}`"
+                    :value="getCellValue(processed.rows[vItem.index].original!, col)"
+                    :row="processed.rows[vItem.index].original"
+                    :column-id="col.id"
+                    :on-commit="(v: unknown) => {
+                      const row = processed.rows[vItem.index].original!;
+                      const prev = getCellValue(row, col);
+                      store.getState().commitCellEdit(processed.rows[vItem.index].id, col.id, v, prev);
+                      emit('cellEdit', processed.rows[vItem.index].id, col.id, v);
+                    }"
+                    :on-cancel="cancelEdit"
+                  />
                   <input
+                    v-else
                     ref="editInputRef"
                     v-model="editValue"
                     class="osdg-input"
@@ -473,6 +507,17 @@ function reorderColumn(targetColumnId: string) {
                     :row="processed.rows[vItem.index].original"
                     :column-id="col.id"
                   />
+                </template>
+                <template v-else-if="col.cell">
+                  {{
+                    col.cell({
+                      row: processed.rows[vItem.index].original!,
+                      rowIndex: vItem.index,
+                      columnId: col.id,
+                      value: safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
+                      getValue: () => safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
+                    })
+                  }}
                 </template>
                 <template v-else>
                   <span
@@ -491,29 +536,13 @@ function reorderColumn(targetColumnId: string) {
       </table>
     </div>
 
-    <div v-if="showPagination" class="osdg-pagination" role="navigation">
-      <span>
-        {{ processed.rowCount > 0 ? `${state.pagination.pageIndex * state.pagination.pageSize + 1}–${Math.min((state.pagination.pageIndex + 1) * state.pagination.pageSize, processed.rowCount)} of ${processed.rowCount}` : 'No rows' }}
-      </span>
-      <div style="display: flex; align-items: center; gap: 8px">
-        <button
-          type="button"
-          class="osdg-btn"
-          :disabled="state.pagination.pageIndex === 0"
-          @click="store.getState().setPageIndex(state.pagination.pageIndex - 1)"
-        >
-          ‹
-        </button>
-        <span>Page {{ state.pagination.pageIndex + 1 }} of {{ processed.pageCount }}</span>
-        <button
-          type="button"
-          class="osdg-btn"
-          :disabled="state.pagination.pageIndex >= processed.pageCount - 1"
-          @click="store.getState().setPageIndex(state.pagination.pageIndex + 1)"
-        >
-          ›
-        </button>
-      </div>
-    </div>
+    <GridPagination
+      v-if="showPagination"
+      :store="store"
+      :page-index="state.pagination.pageIndex"
+      :page-size="state.pagination.pageSize"
+      :page-count="processed.pageCount"
+      :row-count="processed.rowCount"
+    />
   </div>
 </template>

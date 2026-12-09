@@ -1,4 +1,5 @@
-import type { FocusedCell, KeyboardCommand } from '../types';
+import type { ColumnDef, FocusedCell, GridStore, KeyboardCommand, RowModel } from '../types';
+import { isCellEditable } from '../utils';
 
 const KEY_MAP: Record<string, KeyboardCommand> = {
   ArrowUp: 'moveUp',
@@ -51,5 +52,82 @@ export function moveFocus(
       return { rowIndex: Math.min(rowCount - 1, rowIndex + 10), columnIndex };
     default:
       return current;
+  }
+}
+
+export interface HandleGridKeyDownResult {
+  handled: boolean;
+}
+
+export function handleGridKeyCommand<T>(params: {
+  key: string;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  store: { getState: () => GridStore<T> };
+  processedRows: RowModel<T>[];
+  orderedColumns: ColumnDef<T>[];
+  onEdit?: (rowId: string, columnId: string) => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+}): HandleGridKeyDownResult {
+  const { key, ctrlKey, shiftKey, store, processedRows, orderedColumns, onEdit, onUndo, onRedo } = params;
+
+  if (ctrlKey && key.toLowerCase() === 'z' && !shiftKey) {
+    onUndo?.();
+    return { handled: true };
+  }
+  if (ctrlKey && (key === 'Z' || (key.toLowerCase() === 'z' && shiftKey))) {
+    onRedo?.();
+    return { handled: true };
+  }
+
+  const command = getKeyboardCommand(key, ctrlKey, shiftKey);
+  if (!command) return { handled: false };
+
+  const state = store.getState();
+  const focused = state.focusedCell ?? { rowIndex: 0, columnIndex: 0 };
+
+  switch (command) {
+    case 'moveUp':
+    case 'moveDown':
+    case 'moveLeft':
+    case 'moveRight':
+    case 'pageUp':
+    case 'pageDown': {
+      state.setFocusedCell(moveFocus(focused, command, processedRows.length, orderedColumns.length));
+      return { handled: true };
+    }
+    case 'selectRow': {
+      const rowModel = processedRows[focused.rowIndex];
+      if (rowModel && rowModel.original != null && state.enableRowSelection) {
+        state.toggleRowSelection(rowModel.id);
+      }
+      return { handled: true };
+    }
+    case 'editCell': {
+      const rowModel = processedRows[focused.rowIndex];
+      const col = orderedColumns[focused.columnIndex];
+      if (
+        onEdit &&
+        rowModel &&
+        rowModel.original != null &&
+        col &&
+        isCellEditable(rowModel.original, col, focused.rowIndex)
+      ) {
+        onEdit(rowModel.id, col.id);
+      }
+      return { handled: true };
+    }
+    case 'cancelEdit':
+      state.setEditingCell(null);
+      return { handled: true };
+    case 'selectAll':
+      if (state.enableRowSelection) {
+        const ids = processedRows.filter((r) => r.original != null).map((r) => r.id);
+        state.toggleAllRowsSelected(ids);
+      }
+      return { handled: true };
+    default:
+      return { handled: false };
   }
 }
