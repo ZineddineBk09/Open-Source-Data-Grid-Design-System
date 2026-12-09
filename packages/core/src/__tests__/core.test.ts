@@ -114,6 +114,13 @@ describe('virtual scrolling', () => {
     expect(items.length).toBeGreaterThan(0);
     expect(items[0].index).toBe(0);
   });
+
+  it('returns empty items and -1 endIndex when itemCount is 0 or itemSize <= 0', () => {
+    const range = getVirtualRange(0, 400, 0, 40);
+    expect(range).toEqual({ startIndex: 0, endIndex: -1, totalSize: 0, offsetY: 0 });
+    expect(getVirtualItems(0, 400, 0, 40)).toEqual([]);
+    expect(getVirtualItems(0, 400, 10, 0)).toEqual([]);
+  });
 });
 
 describe('exportToCsv', () => {
