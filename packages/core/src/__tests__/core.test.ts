@@ -51,6 +51,15 @@ describe('applyFilters', () => {
     ], '');
     expect(result).toHaveLength(3);
   });
+
+  it('ignores null/undefined/non-numeric values in numeric comparisons', () => {
+    const sparse = [
+      { id: '1', name: 'A', department: 'Eng', salary: null as unknown as number, status: 'Active' },
+      { id: '2', name: 'B', department: 'Eng', salary: 50, status: 'Active' },
+    ];
+    expect(applyFilters(sparse, columns, [{ id: 'salary', operator: 'lt', value: 100 }], '')).toHaveLength(1);
+    expect(applyFilters(sparse, columns, [{ id: 'salary', operator: 'gt', value: 'not-a-number' }], '')).toHaveLength(0);
+  });
 });
 
 describe('applySorting', () => {
@@ -98,6 +107,22 @@ describe('applyPagination', () => {
     const result = applyPagination(rows, { pageIndex: 0, pageSize: 2 });
     expect(result.rows).toHaveLength(2);
     expect(result.pageCount).toBe(3);
+  });
+
+  it('guards pageSize <= 0 and clamps out-of-bounds pageIndex', () => {
+    const rows = data.map((r) => ({
+      id: r.id,
+      type: 'data' as const,
+      original: r,
+      depth: 0,
+    }));
+    const zeroSize = applyPagination(rows, { pageIndex: 0, pageSize: 0 });
+    expect(zeroSize.pageCount).toBe(5);
+    expect(zeroSize.rows).toHaveLength(1);
+
+    const outOfBounds = applyPagination(rows, { pageIndex: 99, pageSize: 2 });
+    expect(outOfBounds.pageIndex).toBe(2);
+    expect(outOfBounds.rows).toHaveLength(1);
   });
 });
 

@@ -22,11 +22,15 @@ export function applyGrouping<T>(
   }
 
   const columnMap = new Map(columns.map((c) => [c.id, c]));
+  const globalIndexMap = new Map<T, number>();
+  data.forEach((row, idx) => {
+    if (!globalIndexMap.has(row)) globalIndexMap.set(row, idx);
+  });
 
   function groupRows(rows: T[], level: number, parentKey: string): RowModel<T>[] {
     if (level >= grouping.length) {
       return rows.map((row, index) => ({
-        id: getRowId(row, index),
+        id: getRowId(row, globalIndexMap.get(row) ?? index),
         type: 'data' as const,
         original: row,
         depth: level,
@@ -37,7 +41,7 @@ export function applyGrouping<T>(
     const column = columnMap.get(groupColumnId);
     if (!column) {
       return rows.map((row, index) => ({
-        id: getRowId(row, index),
+        id: getRowId(row, globalIndexMap.get(row) ?? index),
         type: 'data' as const,
         original: row,
         depth: level,

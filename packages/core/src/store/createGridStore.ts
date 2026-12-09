@@ -248,10 +248,16 @@ export function createGridStore<T>(options: GridOptions<T>) {
       set({ pagination: { ...get().pagination, ...pagination } }),
 
     setPageIndex: (pageIndex) =>
-      set({ pagination: { ...get().pagination, pageIndex } }),
+      set({ pagination: { ...get().pagination, pageIndex: Math.max(0, Math.floor(pageIndex) || 0) } }),
 
     setPageSize: (pageSize) =>
-      set({ pagination: { ...get().pagination, pageSize, pageIndex: 0 } }),
+      set({
+        pagination: {
+          ...get().pagination,
+          pageSize: Math.max(1, Math.floor(pageSize) || 1),
+          pageIndex: 0,
+        },
+      }),
 
     setPageCount: (pageCount) => set({ pageCount }),
 

@@ -10,13 +10,18 @@ function matchesFilter(value: unknown, operator: FilterOperator, filterValue: un
     case 'contains':
       return String(value).toLowerCase().includes(String(filterValue).toLowerCase());
     case 'gt':
-      return Number(value) > Number(filterValue);
     case 'lt':
-      return Number(value) < Number(filterValue);
     case 'gte':
-      return Number(value) >= Number(filterValue);
-    case 'lte':
-      return Number(value) <= Number(filterValue);
+    case 'lte': {
+      if (value == null || value === '') return false;
+      const numVal = Number(value);
+      const numFilter = Number(filterValue);
+      if (!Number.isFinite(numVal) || !Number.isFinite(numFilter)) return false;
+      if (operator === 'gt') return numVal > numFilter;
+      if (operator === 'lt') return numVal < numFilter;
+      if (operator === 'gte') return numVal >= numFilter;
+      return numVal <= numFilter;
+    }
     case 'in': {
       const values = Array.isArray(filterValue) ? filterValue : String(filterValue).split(',');
       return values.map(String).includes(String(value));

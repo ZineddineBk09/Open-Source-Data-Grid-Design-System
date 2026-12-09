@@ -3,32 +3,38 @@ import type { PaginationState, RowModel } from '../types';
 export function applyPagination<T>(
   rows: RowModel<T>[],
   pagination: PaginationState,
-): { rows: RowModel<T>[]; pageCount: number; rowCount: number } {
+): { rows: RowModel<T>[]; pageCount: number; rowCount: number; pageIndex: number } {
   const rowCount = rows.length;
-  const pageCount = Math.max(1, Math.ceil(rowCount / pagination.pageSize));
-  const start = pagination.pageIndex * pagination.pageSize;
-  const end = start + pagination.pageSize;
+  const pageSize = Math.max(1, Math.floor(pagination.pageSize) || 1);
+  const pageCount = Math.max(1, Math.ceil(rowCount / pageSize));
+  const pageIndex = Math.max(0, Math.min(Math.floor(pagination.pageIndex) || 0, pageCount - 1));
+  const start = pageIndex * pageSize;
+  const end = start + pageSize;
 
   return {
     rows: rows.slice(start, end),
     pageCount,
     rowCount,
+    pageIndex,
   };
 }
 
 export function paginateFlatData<T>(
   data: T[],
   pagination: PaginationState,
-): { data: T[]; pageCount: number; rowCount: number } {
+): { data: T[]; pageCount: number; rowCount: number; pageIndex: number } {
   const rowCount = data.length;
-  const pageCount = Math.max(1, Math.ceil(rowCount / pagination.pageSize));
-  const start = pagination.pageIndex * pagination.pageSize;
-  const end = start + pagination.pageSize;
+  const pageSize = Math.max(1, Math.floor(pagination.pageSize) || 1);
+  const pageCount = Math.max(1, Math.ceil(rowCount / pageSize));
+  const pageIndex = Math.max(0, Math.min(Math.floor(pagination.pageIndex) || 0, pageCount - 1));
+  const start = pageIndex * pageSize;
+  const end = start + pageSize;
 
   return {
     data: data.slice(start, end),
     pageCount,
     rowCount,
+    pageIndex,
   };
 }
 

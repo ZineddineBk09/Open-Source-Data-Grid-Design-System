@@ -13,7 +13,30 @@ export interface ProcessedGridResult<T> {
   rowCount: number;
 }
 
+const warnedDuplicateSets = new Set<string>();
+
+function warnDuplicateRowIds<T>(rows: RowModel<T>[]): void {
+  const proc = (globalThis as { process?: { env?: { NODE_ENV?: string } } }).process;
+  const isDev = !proc || proc.env?.NODE_ENV !== 'production';
+  if (!isDev) return;
+
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (seen.has(r.id)) {
+      if (!warnedDuplicateSets.has(r.id)) {
+        warnedDuplicateSets.add(r.id);
+        console.warn(
+          `[OSDG] Duplicate row id "${r.id}" detected. Provide a unique getRowId prop to avoid selection and rendering bugs.`,
+        );
+      }
+      break;
+    }
+    seen.add(r.id);
+  }
+}
+
 function buildRowMap<T>(rows: RowModel<T>[]): Map<string, T> {
+  warnDuplicateRowIds(rows);
   const map = new Map<string, T>();
   for (const rowModel of rows) {
     if (rowModel.original != null) {

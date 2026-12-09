@@ -23,9 +23,11 @@ export function flattenTreeData<T>(
 
   const subRowsFn = getSubRows;
 
+  let flatIndex = 0;
+
   function walk(rows: T[], depth: number) {
-    rows.forEach((row, index) => {
-      const id = getRowId(row, index);
+    rows.forEach((row) => {
+      const id = getRowId(row, flatIndex++);
       const children = subRowsFn(row) ?? [];
       const hasChildren = children.length > 0;
       const isExpanded = expandedRows[id] !== false;
@@ -36,7 +38,7 @@ export function flattenTreeData<T>(
         original: row,
         depth,
         isExpanded: hasChildren ? isExpanded : undefined,
-        groupValue: hasChildren ? getRowId(row, index) : undefined,
+        groupValue: hasChildren ? id : undefined,
       });
 
       if (hasChildren && isExpanded) {
