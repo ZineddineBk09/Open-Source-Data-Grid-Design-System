@@ -3,7 +3,9 @@ import {
   coerceCellValue,
   getColumnSize,
   isCellEditable,
+  isCellInRange,
   safeGetCellValue,
+  type CellRange,
   type ColumnDef,
   type RowModel,
 } from '@zineddinebk/grid-core';
@@ -55,9 +57,11 @@ export interface DataRowProps<T> {
   rowSelection: Record<string, boolean>;
   enableRowSelection: boolean;
   editingCell: { rowId: string; columnId: string } | null;
+  cellRange?: CellRange | null;
   pendingEdits?: Record<string, Record<string, unknown>>;
   editErrors?: Record<string, string>;
   onToggleSelection: (rowId: string, shiftKey?: boolean) => void;
+  onFocusCell?: (rowIndex: number, columnIndex: number, shiftKey?: boolean) => void;
   onStartEdit: (rowId: string, columnId: string) => void;
   onCommitEdit: (rowId: string, columnId: string, value: unknown) => void;
   onCancelEdit: () => void;
@@ -80,9 +84,11 @@ export const DataRow = memo(function DataRowInner<T>({
   rowSelection,
   enableRowSelection,
   editingCell,
+  cellRange = null,
   pendingEdits,
   editErrors,
   onToggleSelection,
+  onFocusCell,
   onStartEdit,
   onCommitEdit,
   onCancelEdit,
@@ -186,6 +192,7 @@ export const DataRow = memo(function DataRowInner<T>({
         const isDirty = stagedValue !== undefined;
         const value = isDirty ? stagedValue : rawValue;
         const cellError = editErrors?.[`${rowModel.id}::${column.id}`];
+        const inRange = isCellInRange(rowIndex, colIndex, cellRange);
         const isEditing =
           editingCell?.rowId === rowModel.id && editingCell?.columnId === column.id;
         const width = getColumnSize(column, columnSizing);
@@ -209,11 +216,12 @@ export const DataRow = memo(function DataRowInner<T>({
         return (
           <td
             key={column.id}
-            className={`osdg-cell ${pinClass} ${isDirty ? 'osdg-cell--dirty' : ''} ${cellError ? 'osdg-cell--invalid' : ''}`}
+            className={`osdg-cell ${pinClass} ${isDirty ? 'osdg-cell--dirty' : ''} ${cellError ? 'osdg-cell--invalid' : ''} ${inRange ? 'osdg-cell--in-range' : ''}`}
             style={cellStyle}
             role="gridcell"
             title={cellError}
             aria-invalid={cellError ? true : undefined}
+            onClick={(e) => onFocusCell?.(rowIndex, colIndex, e.shiftKey)}
             onDoubleClick={() => {
               if (isCellEditable(row, column, rowIndex)) {
                 onStartEdit(rowModel.id, column.id);

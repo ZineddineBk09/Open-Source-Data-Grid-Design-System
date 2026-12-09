@@ -6,9 +6,14 @@ import {
   getColumnSize,
   coerceCellValue,
   isCellEditable,
+  isCellInRange,
+  normalizeCellRange,
   getVirtualItems,
   exportToCsv,
   downloadCsv,
+  serializeRangeToTsv,
+  parseTsvClipboard,
+  buildPasteEdits,
   themeToCssVars,
   defaultDarkTheme,
   isEditableElement,
@@ -349,6 +354,63 @@ function handleKeyDown(e: KeyboardEvent) {
   }
 }
 
+function handleFocusCell(rowIndex: number, columnIndex: number, shiftKey = false) {
+  const s = store.getState();
+  const next = { rowIndex, columnIndex };
+  s.setFocusedCell(next);
+  if (shiftKey && s.focusedCell) {
+    const anchor = s.cellRange?.start ?? s.focusedCell;
+    s.setCellRange({ start: anchor, end: next });
+  } else {
+    s.setCellRange({ start: next, end: next });
+  }
+}
+
+function handleCopy(e: ClipboardEvent) {
+  if (isEditableElement(e.target)) return;
+  const s = store.getState();
+  const range =
+    s.cellRange ??
+    (s.focusedCell ? { start: s.focusedCell, end: s.focusedCell } : null);
+  if (!range) return;
+  const tsv = serializeRangeToTsv(processed.value.rows, columns.value as ColumnDef<T>[], range);
+  if (!tsv) return;
+  e.preventDefault();
+  e.clipboardData?.setData('text/plain', tsv);
+}
+
+function handlePaste(e: ClipboardEvent) {
+  if (isEditableElement(e.target)) return;
+  const text = e.clipboardData?.getData('text/plain');
+  if (!text) return;
+  const s = store.getState();
+  const anchor = s.cellRange
+    ? (() => {
+        const { minRow, minCol } = normalizeCellRange(s.cellRange);
+        return { rowIndex: minRow, columnIndex: minCol };
+      })()
+    : (s.focusedCell ?? { rowIndex: 0, columnIndex: 0 });
+  const matrix = parseTsvClipboard(text);
+  const edits = buildPasteEdits({
+    rows: processed.value.rows,
+    columns: columns.value as ColumnDef<T>[],
+    anchor,
+    matrix,
+  });
+  if (edits.length === 0) return;
+  e.preventDefault();
+  for (const edit of edits) {
+    if (edit.error) {
+      s.setCellError(edit.rowId, edit.columnId, edit.error);
+      continue;
+    }
+    s.commitCellEdit(edit.rowId, edit.columnId, edit.nextValue, edit.previousValue);
+    if (!s.batchEditMode) {
+      emit('cellEdit', edit.rowId, edit.columnId, edit.nextValue);
+    }
+  }
+}
+
 function reorderColumn(targetColumnId: string) {
   if (!dragColumnId.value || dragColumnId.value === targetColumnId) return;
   store.getState().reorderColumn(dragColumnId.value, targetColumnId);
@@ -366,6 +428,8 @@ function reorderColumn(targetColumnId: string) {
     :aria-busy="isLoading || state.isLoading"
     tabindex="0"
     @keydown="handleKeyDown"
+    @copy="handleCopy"
+    @paste="handlePaste"
   >
     <div v-if="showToolbar" class="osdg-toolbar-wrap">
       <div class="osdg-toolbar" role="toolbar" aria-label="Grid toolbar">
@@ -625,6 +689,7 @@ function reorderColumn(targetColumnId: string) {
                   pinClass(col.id),
                   state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] !== undefined ? 'osdg-cell--dirty' : '',
                   state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? 'osdg-cell--invalid' : '',
+                  isCellInRange(vItem.index, colIndex, state.cellRange) ? 'osdg-cell--in-range' : '',
                 ]"
                 :title="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`]"
                 :aria-invalid="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? true : undefined"
@@ -633,6 +698,7 @@ function reorderColumn(targetColumnId: string) {
                   paddingLeft: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,
                 }"
                 role="gridcell"
+                @click="handleFocusCell(vItem.index, colIndex, $event.shiftKey)"
                 @dblclick="
                   startEdit(
                     processed.rows[vItem.index].id,

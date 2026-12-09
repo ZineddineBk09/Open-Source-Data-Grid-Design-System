@@ -94,7 +94,14 @@ export function handleGridKeyCommand<T>(params: {
     case 'moveRight':
     case 'pageUp':
     case 'pageDown': {
-      state.setFocusedCell(moveFocus(focused, command, processedRows.length, orderedColumns.length));
+      const next = moveFocus(focused, command, processedRows.length, orderedColumns.length);
+      state.setFocusedCell(next);
+      if (shiftKey) {
+        const anchor = state.cellRange?.start ?? focused;
+        state.setCellRange({ start: anchor, end: next });
+      } else {
+        state.setCellRange({ start: next, end: next });
+      }
       return { handled: true };
     }
     case 'selectRow': {

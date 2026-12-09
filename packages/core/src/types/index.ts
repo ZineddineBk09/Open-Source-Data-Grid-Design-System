@@ -157,6 +157,7 @@ export interface GridState<T> {
   editErrors: Record<string, string>;
   batchEditMode: boolean;
   focusedCell: FocusedCell | null;
+  cellRange: import('../clipboard').CellRange | null;
   lastSelectedRowId: string | null;
   density: Density;
   enableRowSelection: boolean;
@@ -235,6 +236,7 @@ export interface GridStoreActions<T> {
   toggleGroupExpanded: (groupId: string) => void;
   toggleTreeRowExpanded: (rowId: string) => void;
   setEditingCell: (cell: EditingCell | null) => void;
+  setCellRange: (range: import('../clipboard').CellRange | null) => void;
   commitCellEdit: (rowId: string, columnId: string, nextValue: unknown, previousValue?: unknown) => void;
   stageCellEdit: (rowId: string, columnId: string, nextValue: unknown, previousValue?: unknown) => void;
   setCellError: (rowId: string, columnId: string, error: string | null) => void;

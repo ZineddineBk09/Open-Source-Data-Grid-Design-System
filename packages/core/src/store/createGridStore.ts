@@ -64,6 +64,7 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     editErrors: options.initialState?.editErrors ?? {},
     batchEditMode: options.batchEditMode ?? false,
     focusedCell: options.initialState?.focusedCell ?? null,
+    cellRange: options.initialState?.cellRange ?? null,
     lastSelectedRowId: options.initialState?.lastSelectedRowId ?? null,
     density: options.initialState?.density ?? options.density ?? 'default',
     enableRowSelection: options.enableRowSelection ?? false,
@@ -425,6 +426,8 @@ export function createGridStore<T>(options: GridOptions<T>) {
     },
 
     setEditingCell: (editingCell) => set({ editingCell }),
+
+    setCellRange: (cellRange) => set({ cellRange }),
 
     commitCellEdit: (rowId, columnId, nextValue, previousValue) => {
       const s = get();

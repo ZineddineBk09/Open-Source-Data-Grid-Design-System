@@ -7,8 +7,13 @@ import {
 } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
+  buildPasteEdits,
   getCellValue,
   getColumnSize,
+  isEditableElement,
+  normalizeCellRange,
+  parseTsvClipboard,
+  serializeRangeToTsv,
   themeToCssVars,
   defaultDarkTheme,
   type GridOptions,
@@ -132,6 +137,67 @@ export function DataGrid<T>({
     [store],
   );
 
+  const handleFocusCell = useCallback(
+    (rowIndex: number, columnIndex: number, shiftKey = false) => {
+      const s = store.getState();
+      const next = { rowIndex, columnIndex };
+      s.setFocusedCell(next);
+      if (shiftKey && s.focusedCell) {
+        const anchor = s.cellRange?.start ?? s.focusedCell;
+        s.setCellRange({ start: anchor, end: next });
+      } else {
+        s.setCellRange({ start: next, end: next });
+      }
+    },
+    [store],
+  );
+
+  const handleCopy = useCallback(
+    (e: React.ClipboardEvent) => {
+      if (isEditableElement(e.target)) return;
+      const s = store.getState();
+      const range =
+        s.cellRange ??
+        (s.focusedCell ? { start: s.focusedCell, end: s.focusedCell } : null);
+      if (!range) return;
+      const tsv = serializeRangeToTsv(processed.rows, columns, range);
+      if (!tsv) return;
+      e.preventDefault();
+      e.clipboardData?.setData('text/plain', tsv);
+    },
+    [store, processed.rows, columns],
+  );
+
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent) => {
+      if (isEditableElement(e.target)) return;
+      const text = e.clipboardData?.getData('text/plain');
+      if (!text) return;
+      const s = store.getState();
+      const anchor = s.cellRange
+        ? (() => {
+            const { minRow, minCol } = normalizeCellRange(s.cellRange);
+            return { rowIndex: minRow, columnIndex: minCol };
+          })()
+        : (s.focusedCell ?? { rowIndex: 0, columnIndex: 0 });
+      const matrix = parseTsvClipboard(text);
+      const edits = buildPasteEdits({ rows: processed.rows, columns, anchor, matrix });
+      if (edits.length === 0) return;
+      e.preventDefault();
+      for (const edit of edits) {
+        if (edit.error) {
+          s.setCellError(edit.rowId, edit.columnId, edit.error);
+          continue;
+        }
+        s.commitCellEdit(edit.rowId, edit.columnId, edit.nextValue, edit.previousValue);
+        if (!s.batchEditMode) {
+          onCellEdit?.(edit.rowId, edit.columnId, edit.nextValue);
+        }
+      }
+    },
+    [store, processed.rows, columns, onCellEdit],
+  );
+
   const { handleKeyDown } = useGridKeyboard({
     store,
     processedRows: processed.rows,
@@ -231,6 +297,8 @@ export function DataGrid<T>({
       aria-colcount={columns.length}
       aria-busy={isLoading || state.isLoading}
       onKeyDown={handleKeyDown}
+      onCopy={handleCopy}
+      onPaste={handlePaste}
       tabIndex={0}
     >
       {showToolbar &&
@@ -302,9 +370,11 @@ export function DataGrid<T>({
                     rowSelection={state.rowSelection}
                     enableRowSelection={!!enableRowSelection}
                     editingCell={state.editingCell}
+                    cellRange={state.cellRange}
                     pendingEdits={state.pendingEdits}
                     editErrors={state.editErrors}
                     onToggleSelection={handleToggleSelection}
+                    onFocusCell={handleFocusCell}
                     onStartEdit={handleStartEdit}
                     onCommitEdit={handleCommitEdit}
                     onCancelEdit={handleCancelEdit}

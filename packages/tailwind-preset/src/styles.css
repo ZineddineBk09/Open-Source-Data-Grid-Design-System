@@ -403,6 +403,10 @@
   outline-offset: -2px;
 }
 
+.osdg-cell--in-range {
+  background-color: color-mix(in srgb, var(--osdg-accent) 14%, transparent);
+}
+
 .osdg-footer {
   position: sticky;
   bottom: 0;

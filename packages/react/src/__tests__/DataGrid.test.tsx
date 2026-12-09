@@ -401,4 +401,36 @@ describe('DataGrid', () => {
     expect(footer).toBeInTheDocument();
     expect(footer).toHaveTextContent(`Total: ${expectedSum}`);
   });
+
+  it('supports Shift-arrow cell range selection and clipboard copy/paste', () => {
+    const data = generateEmployees(3);
+    const onCellEdit = vi.fn();
+    const { container } = render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns.slice(0, 3)}
+        getRowId={(r) => r.id}
+        height={350}
+        onCellEdit={onCellEdit}
+      />,
+    );
+
+    const grid = screen.getByRole('grid');
+    fireEvent.keyDown(grid, { key: 'ArrowRight', shiftKey: true });
+    fireEvent.keyDown(grid, { key: 'ArrowDown', shiftKey: true });
+    expect(container.querySelectorAll('.osdg-cell--in-range')).toHaveLength(4);
+
+    const setData = vi.fn();
+    fireEvent.copy(grid, { clipboardData: { setData } });
+    expect(setData).toHaveBeenCalledWith(
+      'text/plain',
+      `${data[0].name}\t${data[0].email}\n${data[1].name}\t${data[1].email}`,
+    );
+
+    fireEvent.paste(grid, {
+      clipboardData: { getData: () => 'Pasted Name\tpasted@company.com' },
+    });
+    expect(onCellEdit).toHaveBeenCalledWith(data[0].id, 'name', 'Pasted Name');
+    expect(onCellEdit).toHaveBeenCalledWith(data[0].id, 'email', 'pasted@company.com');
+  });
 });

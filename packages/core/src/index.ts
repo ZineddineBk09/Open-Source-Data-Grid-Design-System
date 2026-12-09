@@ -9,6 +9,7 @@ export * from './pipeline/paginate';
 export * from './pipeline/tree';
 export * from './virtual';
 export * from './export/csv';
+export * from './clipboard';
 export * from './keyboard';
 export * from './history/editHistory';
 export * from './utils';

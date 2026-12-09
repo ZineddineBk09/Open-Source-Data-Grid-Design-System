@@ -15,6 +15,9 @@ import {
   processGridData,
   getOrderedColumns,
   getSelectedRows,
+  serializeRangeToTsv,
+  parseTsvClipboard,
+  buildPasteEdits,
 } from '../index';
 import type { ColumnDef } from '../types';
 
@@ -542,5 +545,33 @@ describe('tree data, selectors, filters, and comparators', () => {
     const engGroup = res.rows.find((r) => r.type === 'group' && r.groupValue === 'Engineering');
     expect(engGroup?.groupCount).toBe(2);
     expect(engGroup?.aggregations?.salary).toBe(230000);
+  });
+
+  it('serializes cell range to TSV and parses/validates bulk paste edits', () => {
+    const store = createGridStore({
+      data,
+      columns: columns.map((c) =>
+        c.id === 'name' ? { ...c, enableEditing: false } : c,
+      ),
+      getRowId: (r) => r.id,
+    });
+    const res = processGridData(store.getState());
+    const tsv = serializeRangeToTsv(res.rows, columns, {
+      start: { rowIndex: 0, columnIndex: 0 },
+      end: { rowIndex: 1, columnIndex: 2 },
+    });
+    expect(tsv).toBe('Alice\tEngineering\t120000\nBob\tSales\t80000');
+
+    const matrix = parseTsvClipboard('IgnoredName\tR&D\t150000\r\n');
+    const edits = buildPasteEdits({
+      rows: res.rows,
+      columns: store.getState().columns,
+      anchor: { rowIndex: 0, columnIndex: 0 },
+      matrix,
+    });
+    expect(edits).toEqual([
+      { rowId: '1', columnId: 'department', previousValue: 'Engineering', nextValue: 'R&D', error: undefined },
+      { rowId: '1', columnId: 'salary', previousValue: 120000, nextValue: 150000, error: undefined },
+    ]);
   });
 });
