@@ -25,9 +25,10 @@
       "import": "./dist/index.js",
       "types": "./dist/index.d.ts"
     },
-    "./styles.css": "./src/styles.css"
+    "./styles.css": "./src/styles.css",
+    "./theme.css": "./src/theme.css"
   },
-  "files": ["dist", "src/styles.css"],
+  "files": ["dist", "src/styles.css", "src/theme.css"],
   "scripts": {
     "build": "tsup src/index.ts --format esm --dts --clean",
     "dev": "tsup src/index.ts --format esm --dts --watch",

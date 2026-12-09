@@ -37,10 +37,10 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "@zineddinebk/grid-core": "workspace:*"
+    "@zineddinebk/grid-core": "workspace:*",
+    "@zineddinebk/grid-tailwind-preset": "workspace:*"
   },
   "devDependencies": {
-    "@zineddinebk/grid-tailwind-preset": "workspace:*",
     "@vitejs/plugin-vue": "^5.2.4",
     "@vue/test-utils": "^2.4.6",
     "jsdom": "^26.1.0",

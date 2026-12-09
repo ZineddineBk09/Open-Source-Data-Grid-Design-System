@@ -38,10 +38,10 @@
   },
   "dependencies": {
     "@zineddinebk/grid-core": "workspace:*",
+    "@zineddinebk/grid-tailwind-preset": "workspace:*",
     "@tanstack/react-virtual": "^3.13.9"
   },
   "devDependencies": {
-    "@zineddinebk/grid-tailwind-preset": "workspace:*",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",

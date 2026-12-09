@@ -22,15 +22,11 @@
   --osdg-palette-text-muted: rgb(107 114 128);
 }
 
-*,
-*::before,
-*::after {
+.osdg-grid,
+.osdg-grid *,
+.osdg-grid *::before,
+.osdg-grid *::after {
   box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family: ui-sans-serif, system-ui, sans-serif;
 }
 
 .osdg-grid {
@@ -62,6 +58,8 @@ body {
   --osdg-bg-row-selected: rgb(30 58 138);
   --osdg-text: rgb(243 244 246);
   --osdg-text-muted: rgb(156 163 175);
+  --osdg-pinned-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.45);
+  --osdg-pinned-shadow-right: -4px 0 8px -2px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
@@ -146,11 +144,6 @@ body {
 
 .osdg-cell--pinned-right-first {
   box-shadow: var(--osdg-pinned-shadow-right, -4px 0 8px -2px rgba(0, 0, 0, 0.12));
-}
-
-.osdg-grid--dark {
-  --osdg-pinned-shadow: 4px 0 8px -2px rgba(0, 0, 0, 0.45);
-  --osdg-pinned-shadow-right: -4px 0 8px -2px rgba(0, 0, 0, 0.45);
 }
 
 .osdg-table-wrapper {

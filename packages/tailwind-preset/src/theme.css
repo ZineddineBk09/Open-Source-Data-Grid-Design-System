@@ -1,0 +1,14 @@
+@theme {
+  --color-osdg-bg: rgb(255 255 255);
+  --color-osdg-bg-header: rgb(249 250 251);
+  --color-osdg-bg-hover: rgb(243 244 246);
+  --color-osdg-bg-selected: rgb(239 246 255);
+  --color-osdg-border: rgb(229 231 235);
+  --color-osdg-text: rgb(17 24 39);
+  --color-osdg-text-muted: rgb(107 114 128);
+  --color-osdg-accent: rgb(59 130 246);
+  --color-osdg-accent-hover: rgb(37 99 235);
+  --radius-osdg: 8px;
+}
+
+@import './styles.css';
