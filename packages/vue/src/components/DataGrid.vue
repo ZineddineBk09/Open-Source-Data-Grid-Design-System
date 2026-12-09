@@ -1,8 +1,9 @@
 <script setup lang="ts" generic="T">
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import {
   getCellValue,
   getColumnSize,
+  coerceCellValue,
   getVirtualItems,
   toggleSelectionRange,
   exportToCsv,
@@ -53,6 +54,8 @@ const scrollRef = ref<HTMLElement | null>(null);
 const dragColumnId = ref<string | null>(null);
 const lastSelectedId = ref<string | null>(null);
 const editValue = ref('');
+const editCancelled = ref(false);
+const editInputRef = ref<HTMLInputElement | null>(null);
 const scrollTop = ref(0);
 
 const gridOptions = computed(() => ({
@@ -140,23 +143,39 @@ function handleToggleSelection(rowId: string) {
 }
 
 function startEdit(_rowId: string, _columnId: string, value: unknown) {
+  editCancelled.value = false;
   store.getState().setEditingCell({ rowId: _rowId, columnId: _columnId });
   editValue.value = String(value ?? '');
+  nextTick(() => {
+    const el = Array.isArray(editInputRef.value) ? editInputRef.value[0] : editInputRef.value;
+    el?.focus();
+  });
+}
+
+function cancelEdit() {
+  editCancelled.value = true;
+  store.getState().setEditingCell(null);
 }
 
 function commitEdit(rowId: string, columnId: string) {
-  const row = state.value.data.find((r, i) => state.value.getRowId(r as T, i) === rowId);
-  const col = state.value.columns.find((c) => c.id === columnId);
+  if (editCancelled.value) {
+    editCancelled.value = false;
+    return;
+  }
+  const row = processed.value.rowMap.get(rowId);
+  const col = state.value.columns.find((c) => c.id === columnId) as ColumnDef<T> | undefined;
+  let nextValue: unknown = editValue.value;
   if (row && col) {
-    const prev = getCellValue(row as T, col as ColumnDef<T>);
+    const prev = getCellValue(row as T, col);
+    nextValue = coerceCellValue(editValue.value, col, row as T, prev);
     store.getState().pushEditHistory({
       rowId,
       columnId,
       previousValue: prev,
-      nextValue: editValue.value,
+      nextValue,
     });
   }
-  emit('cellEdit', rowId, columnId, editValue.value);
+  emit('cellEdit', rowId, columnId, nextValue);
   store.getState().setEditingCell(null);
 }
 
@@ -408,12 +427,13 @@ function reorderColumn(targetColumnId: string) {
                   "
                 >
                   <input
+                    ref="editInputRef"
                     v-model="editValue"
                     class="osdg-input"
                     style="width: 100%"
                     @blur="commitEdit(processed.rows[vItem.index].id, col.id)"
                     @keydown.enter="commitEdit(processed.rows[vItem.index].id, col.id)"
-                    @keydown.escape="store.getState().setEditingCell(null)"
+                    @keydown.escape="cancelEdit()"
                   />
                 </template>
                 <template v-else-if="$slots[`cell-${col.id}`]">

@@ -1,19 +1,29 @@
 import { useCallback } from 'react';
-import { getKeyboardCommand, moveFocus, isEditableElement, type GridStore } from '@zineddinebk/grid-core';
+import {
+  getKeyboardCommand,
+  moveFocus,
+  isEditableElement,
+  type ColumnDef,
+  type GridStore,
+  type RowModel,
+} from '@zineddinebk/grid-core';
 
 interface UseGridKeyboardOptions<T> {
   store: { getState: () => GridStore<T> };
-  rowCount: number;
-  columnCount: number;
+  processedRows: RowModel<T>[];
+  orderedColumns: ColumnDef<T>[];
   onEdit?: (rowId: string, columnId: string) => void;
 }
 
 export function useGridKeyboard<T>({
   store,
-  rowCount,
-  columnCount,
+  processedRows,
+  orderedColumns,
   onEdit,
 }: UseGridKeyboardOptions<T>) {
+  const rowCount = processedRows.length;
+  const columnCount = orderedColumns.length;
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (isEditableElement(e.target)) return;
@@ -23,9 +33,6 @@ export function useGridKeyboard<T>({
       if (!command) return;
 
       const focused = state.focusedCell ?? { rowIndex: 0, columnIndex: 0 };
-      const orderedCols = state.columnOrder.length > 0
-        ? state.columnOrder
-        : state.columns.map((c) => c.id);
 
       switch (command) {
         case 'moveUp':
@@ -41,20 +48,18 @@ export function useGridKeyboard<T>({
         }
         case 'selectRow': {
           e.preventDefault();
-          const rows = state.data;
-          if (focused.rowIndex < rows.length) {
-            const rowId = state.getRowId(rows[focused.rowIndex], focused.rowIndex);
-            state.toggleRowSelection(rowId);
+          const rowModel = processedRows[focused.rowIndex];
+          if (rowModel && rowModel.original != null && state.enableRowSelection) {
+            state.toggleRowSelection(rowModel.id);
           }
           break;
         }
         case 'editCell': {
           e.preventDefault();
-          if (onEdit && focused.rowIndex < rowCount) {
-            const colId = orderedCols[focused.columnIndex];
-            const rows = state.data;
-            const rowId = state.getRowId(rows[focused.rowIndex], focused.rowIndex);
-            onEdit(rowId, colId);
+          const rowModel = processedRows[focused.rowIndex];
+          const col = orderedColumns[focused.columnIndex];
+          if (onEdit && rowModel && rowModel.original != null && col) {
+            onEdit(rowModel.id, col.id);
           }
           break;
         }
@@ -64,13 +69,13 @@ export function useGridKeyboard<T>({
         case 'selectAll':
           e.preventDefault();
           if (state.enableRowSelection) {
-            const ids = state.data.map((r, i) => state.getRowId(r, i));
+            const ids = processedRows.filter((r) => r.original != null).map((r) => r.id);
             state.toggleAllRowsSelected(ids);
           }
           break;
       }
     },
-    [store, rowCount, columnCount, onEdit],
+    [store, processedRows, orderedColumns, rowCount, columnCount, onEdit],
   );
 
   return { handleKeyDown };

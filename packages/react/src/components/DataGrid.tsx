@@ -10,6 +10,7 @@ import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   getCellValue,
   getColumnSize,
+  coerceCellValue,
   toggleSelectionRange,
   themeToCssVars,
   defaultDarkTheme,
@@ -146,8 +147,14 @@ interface CellEditorProps<T> {
   onCancel: () => void;
 }
 
-function DefaultCellEditor<T>({ value, onCommit, onCancel }: CellEditorProps<T>) {
+function DefaultCellEditor<T>({ row, column, value, onCommit, onCancel }: CellEditorProps<T>) {
   const [editValue, setEditValue] = useState(String(value ?? ''));
+  const cancelledRef = useRef(false);
+
+  const commit = () => {
+    if (cancelledRef.current) return;
+    onCommit(coerceCellValue(editValue, column, row, value));
+  };
 
   return (
     <input
@@ -156,10 +163,16 @@ function DefaultCellEditor<T>({ value, onCommit, onCancel }: CellEditorProps<T>)
       value={editValue}
       autoFocus
       onChange={(e) => setEditValue(e.target.value)}
-      onBlur={() => onCommit(editValue)}
+      onBlur={commit}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') onCommit(editValue);
-        if (e.key === 'Escape') onCancel();
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commit();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          cancelledRef.current = true;
+          onCancel();
+        }
       }}
     />
   );
@@ -388,17 +401,20 @@ export function DataGrid<T>({
     return offsets;
   }, [orderedColumns, state.columnSizing, enableRowSelection]);
 
+  const fallbackHeight = typeof height === 'number' ? height : 500;
+
   const rowVirtualizer = useVirtualizer({
     count: processed.rows.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,
     overscan: 10,
+    initialRect: { width: 1000, height: fallbackHeight },
   });
 
   const { handleKeyDown } = useGridKeyboard({
     store,
-    rowCount: processed.rows.length,
-    columnCount: columns.length,
+    processedRows: processed.rows,
+    orderedColumns: columns,
     onEdit: (rowId, columnId) => store.getState().setEditingCell({ rowId, columnId }),
   });
 
@@ -428,16 +444,17 @@ export function DataGrid<T>({
 
   const handleCommitEdit = useCallback(
     (rowId: string, columnId: string, value: unknown) => {
-      const row = state.data.find((r, i) => state.getRowId(r, i) === rowId);
-      const col = state.columns.find((c) => c.id === columnId);
+      const s = store.getState();
+      const row = processed.rowMap.get(rowId);
+      const col = s.columns.find((c) => c.id === columnId);
       if (row && col) {
         const prev = getCellValue(row, col);
-        store.getState().pushEditHistory({ rowId, columnId, previousValue: prev, nextValue: value });
+        s.pushEditHistory({ rowId, columnId, previousValue: prev, nextValue: value });
       }
       onCellEdit?.(rowId, columnId, value);
-      store.getState().setEditingCell(null);
+      s.setEditingCell(null);
     },
-    [store, onCellEdit, state.data, state.columns, state.getRowId],
+    [store, onCellEdit, processed.rowMap],
   );
 
   const handleUndo = useCallback(() => {

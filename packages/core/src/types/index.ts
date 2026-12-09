@@ -33,11 +33,15 @@ export interface CellContext<T> {
   getValue: () => unknown;
 }
 
+export type ColumnDataType = 'string' | 'number' | 'boolean' | 'date' | 'enum';
+
 export interface ColumnDef<T> {
   id: string;
   accessorKey?: keyof T & string;
   accessorFn?: (row: T) => unknown;
   header: string;
+  dataType?: ColumnDataType;
+  parseValue?: (rawValue: unknown, row: T) => unknown;
   size?: number;
   minSize?: number;
   maxSize?: number;

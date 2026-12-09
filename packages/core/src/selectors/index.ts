@@ -8,8 +8,19 @@ import { flattenTreeData } from '../pipeline/tree';
 export interface ProcessedGridResult<T> {
   rows: RowModel<T>[];
   flatData: T[];
+  rowMap: Map<string, T>;
   pageCount: number;
   rowCount: number;
+}
+
+function buildRowMap<T>(rows: RowModel<T>[]): Map<string, T> {
+  const map = new Map<string, T>();
+  for (const rowModel of rows) {
+    if (rowModel.original != null) {
+      map.set(rowModel.id, rowModel.original);
+    }
+  }
+  return map;
 }
 
 export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> {
@@ -48,11 +59,14 @@ export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> 
     }));
   }
 
+  const rowMap = buildRowMap(rows);
+
   if (!state.manualPagination) {
     const paginated = applyPagination(rows, state.pagination);
     return {
       rows: paginated.rows,
       flatData: data,
+      rowMap,
       pageCount: paginated.pageCount,
       rowCount: paginated.rowCount,
     };
@@ -61,6 +75,7 @@ export function processGridData<T>(state: GridState<T>): ProcessedGridResult<T> 
   return {
     rows,
     flatData: data,
+    rowMap,
     pageCount: state.pageCount ?? 1,
     rowCount: data.length,
   };

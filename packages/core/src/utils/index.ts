@@ -61,6 +61,41 @@ export function generateId(): string {
   return Math.random().toString(36).slice(2, 11);
 }
 
+export function coerceCellValue<T>(
+  rawValue: unknown,
+  column: ColumnDef<T>,
+  row: T,
+  previousValue?: unknown,
+): unknown {
+  if (column.parseValue) {
+    return column.parseValue(rawValue, row);
+  }
+
+  const targetType =
+    column.dataType ??
+    (typeof previousValue === 'number'
+      ? 'number'
+      : typeof previousValue === 'boolean'
+        ? 'boolean'
+        : undefined);
+
+  if (targetType === 'number') {
+    if (rawValue === '' || rawValue == null) return null;
+    const parsed = Number(rawValue);
+    return Number.isFinite(parsed) ? parsed : previousValue;
+  }
+
+  if (targetType === 'boolean') {
+    if (typeof rawValue === 'boolean') return rawValue;
+    const s = String(rawValue).trim().toLowerCase();
+    if (s === 'true' || s === '1' || s === 'yes') return true;
+    if (s === 'false' || s === '0' || s === 'no') return false;
+    return previousValue;
+  }
+
+  return rawValue;
+}
+
 /** True when keyboard events should go to the native control, not the grid. */
 export function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
