@@ -152,4 +152,47 @@ describe('DataGrid', () => {
     fireEvent.doubleClick(secondRowCells[1]);
     expect(container.querySelector('.osdg-cell .osdg-input')).toBeInTheDocument();
   });
+
+  it('renders error overlay with retry and isolates cell render crashes via ErrorBoundary', () => {
+    const data = generateEmployees(2);
+    const onRetry = vi.fn();
+    render(
+      <DataGrid
+        data={data}
+        columns={employeeColumns}
+        getRowId={(r) => r.id}
+        error="Failed to load rows"
+        onRetry={onRetry}
+        height={300}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Failed to load rows');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    const onError = vi.fn();
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const crashingCols = [
+      {
+        id: 'boom',
+        header: 'Boom',
+        cell: () => {
+          throw new Error('Bad cell render');
+        },
+      },
+    ];
+    render(
+      <DataGrid
+        data={data}
+        columns={crashingCols}
+        getRowId={(r) => r.id}
+        onError={onError}
+        height={300}
+      />,
+    );
+    expect(screen.getByText(/Bad cell render/)).toBeInTheDocument();
+    expect(onError).toHaveBeenCalled();
+    consoleSpy.mockRestore();
+  });
 });

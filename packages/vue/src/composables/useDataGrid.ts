@@ -73,6 +73,12 @@ export function useDataGrid<T>(
         if (newOptions.pageCount !== oldOptions?.pageCount) {
           delta.pageCount = newOptions.pageCount;
         }
+        if (newOptions.error !== oldOptions?.error) {
+          delta.error = newOptions.error;
+        }
+        if (newOptions.onError !== oldOptions?.onError) {
+          delta.onError = newOptions.onError;
+        }
         if (newOptions.density !== oldOptions?.density && newOptions.density !== undefined) {
           delta.density = newOptions.density;
         }

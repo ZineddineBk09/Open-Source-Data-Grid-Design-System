@@ -9,6 +9,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
   getCellValue,
+  safeGetCellValue,
   getColumnSize,
   coerceCellValue,
   isCellEditable,
@@ -26,6 +27,7 @@ import { useColumnResize } from '../hooks/useColumnResize';
 import { useGridKeyboard } from '../hooks/useGridKeyboard';
 import { GridToolbar } from './GridToolbar';
 import { GridPagination } from './GridPagination';
+import { GridErrorBoundary } from './GridErrorBoundary';
 
 export interface DataGridProps<T> extends GridOptions<T> {
   className?: string;
@@ -36,6 +38,8 @@ export interface DataGridProps<T> extends GridOptions<T> {
   showPagination?: boolean;
   showColumnFilters?: boolean;
   isLoading?: boolean;
+  errorOverlay?: ReactNode;
+  onRetry?: () => void;
   store?: import('@zineddinebk/grid-core').GridStoreInstance<T>;
   toolbar?: ReactNode;
   onCellEdit?: (rowId: string, columnId: string, value: unknown) => void;
@@ -196,6 +200,7 @@ interface DataRowProps<T> {
   leftPinnedLastId?: string;
   rightPinnedFirstId?: string;
   rowHeight: number;
+  onError?: (error: unknown, context?: string) => void;
   style?: React.CSSProperties;
 }
 
@@ -216,6 +221,7 @@ const DataRowInner = memo(function DataRowInner<T>({
   leftPinnedLastId,
   rightPinnedFirstId,
   rowHeight,
+  onError,
   style,
 }: DataRowProps<T>) {
   const isGroupingHeader = rowModel.type === 'group' && !rowModel.original;
@@ -265,7 +271,7 @@ const DataRowInner = memo(function DataRowInner<T>({
         </td>
       )}
       {columns.map((column, colIndex) => {
-        const value = getCellValue(row, column);
+        const value = safeGetCellValue(row, column, onError);
         const isEditing =
           editingCell?.rowId === rowModel.id && editingCell?.columnId === column.id;
         const width = getColumnSize(column, columnSizing);
@@ -367,6 +373,8 @@ export function DataGrid<T>({
   showPagination = true,
   showColumnFilters = true,
   isLoading = false,
+  errorOverlay,
+  onRetry,
   toolbar,
   onCellEdit,
   onRowSelectionChange,
@@ -495,6 +503,8 @@ export function DataGrid<T>({
     return total;
   }, [columns, state.columnSizing, enableRowSelection]);
 
+  const activeError = gridOptions.error ?? state.error;
+
   return (
     <div
       className={`osdg-grid ${dark ? 'osdg-grid--dark' : ''} ${densityClass} ${className}`}
@@ -527,121 +537,138 @@ export function DataGrid<T>({
           />
         ))}
 
-      <div ref={parentRef} className="osdg-table-wrapper" style={{ position: 'relative' }}>
-        {(isLoading || state.isLoading) && (
-          <div className="osdg-loading-overlay" role="status" aria-live="polite">
-            <div className="osdg-loading-spinner" />
-            Loading...
-          </div>
-        )}
-        <table className="osdg-table" style={{ width: tableWidth, minWidth: '100%' }}>
-          <thead className="osdg-header">
-            <tr role="row">
-              {enableRowSelection && (
-                <th className="osdg-header-cell" style={{ width: 48 }} role="columnheader">
-                  <input
-                    type="checkbox"
-                    className="osdg-checkbox"
-                    checked={
-                      processed.rows.filter((r) => r.type === 'data').length > 0 &&
-                      processed.rows
-                        .filter((r) => r.type === 'data')
-                        .every((r) => state.rowSelection[r.id])
-                    }
-                    onChange={() => {
-                      const ids = processed.rows.filter((r) => r.type === 'data').map((r) => r.id);
-                      store.getState().toggleAllRowsSelected(ids);
-                      onRowSelectionChange?.(store.getState().rowSelection);
-                    }}
-                    aria-label="Select all rows"
-                  />
-                </th>
-              )}
-              {columns.map((column) => {
-                const width = getColumnSize(column, state.columnSizing);
-                const pinLeft = pinOffsets[`left-${column.id}`];
-                const pinRight = pinOffsets[`right-${column.id}`];
-                let pinClass = '';
-                if (pinLeft != null) {
-                  pinClass = 'osdg-cell--pinned-left';
-                  if (column.id === leftPinnedLastId) pinClass += ' osdg-cell--pinned-left-last';
-                }
-                if (pinRight != null) {
-                  pinClass = 'osdg-cell--pinned-right';
-                  if (column.id === rightPinnedFirstId) pinClass += ' osdg-cell--pinned-right-first';
-                }
+      <GridErrorBoundary onError={state.onError}>
+        <div ref={parentRef} className="osdg-table-wrapper" style={{ position: 'relative' }}>
+          {(isLoading || state.isLoading) && (
+            <div className="osdg-loading-overlay" role="status" aria-live="polite">
+              <div className="osdg-loading-spinner" />
+              Loading...
+            </div>
+          )}
+          {activeError != null && !isLoading && !state.isLoading && (
+            errorOverlay ?? (
+              <div className="osdg-error-overlay" role="alert">
+                <span>
+                  {activeError instanceof Error ? activeError.message : String(activeError)}
+                </span>
+                {onRetry && (
+                  <button type="button" className="osdg-btn" onClick={onRetry}>
+                    Retry
+                  </button>
+                )}
+              </div>
+            )
+          )}
+          <table className="osdg-table" style={{ width: tableWidth, minWidth: '100%' }}>
+            <thead className="osdg-header">
+              <tr role="row">
+                {enableRowSelection && (
+                  <th className="osdg-header-cell" style={{ width: 48 }} role="columnheader">
+                    <input
+                      type="checkbox"
+                      className="osdg-checkbox"
+                      checked={
+                        processed.rows.filter((r) => r.type === 'data').length > 0 &&
+                        processed.rows
+                          .filter((r) => r.type === 'data')
+                          .every((r) => state.rowSelection[r.id])
+                      }
+                      onChange={() => {
+                        const ids = processed.rows.filter((r) => r.type === 'data').map((r) => r.id);
+                        store.getState().toggleAllRowsSelected(ids);
+                        onRowSelectionChange?.(store.getState().rowSelection);
+                      }}
+                      aria-label="Select all rows"
+                    />
+                  </th>
+                )}
+                {columns.map((column) => {
+                  const width = getColumnSize(column, state.columnSizing);
+                  const pinLeft = pinOffsets[`left-${column.id}`];
+                  const pinRight = pinOffsets[`right-${column.id}`];
+                  let pinClass = '';
+                  if (pinLeft != null) {
+                    pinClass = 'osdg-cell--pinned-left';
+                    if (column.id === leftPinnedLastId) pinClass += ' osdg-cell--pinned-left-last';
+                  }
+                  if (pinRight != null) {
+                    pinClass = 'osdg-cell--pinned-right';
+                    if (column.id === rightPinnedFirstId) pinClass += ' osdg-cell--pinned-right-first';
+                  }
 
+                  return (
+                    <HeaderCell
+                      key={column.id}
+                      column={column}
+                      width={width}
+                      sortDirection={getSortDirection(column.id)}
+                      onSort={() => store.getState().toggleSorting(column.id, true)}
+                      store={store}
+                      enableResizing={state.enableColumnResizing}
+                      pinClass={pinClass}
+                      draggable
+                      onDragStart={() => setDragColumnId(column.id)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={() => {
+                        if (!dragColumnId || dragColumnId === column.id) return;
+                        const order = [...state.columnOrder];
+                        const fromIdx = order.indexOf(dragColumnId);
+                        const toIdx = order.indexOf(column.id);
+                        if (fromIdx === -1 || toIdx === -1) return;
+                        order.splice(fromIdx, 1);
+                        order.splice(toIdx, 0, dragColumnId);
+                        store.getState().setColumnOrder(order);
+                        setDragColumnId(null);
+                      }}
+                    />
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody
+              style={{
+                height: `${rowVirtualizer.getTotalSize()}px`,
+                position: 'relative',
+              }}
+            >
+              {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                const rowModel = processed.rows[virtualRow.index];
                 return (
-                  <HeaderCell
-                    key={column.id}
-                    column={column}
-                    width={width}
-                    sortDirection={getSortDirection(column.id)}
-                    onSort={() => store.getState().toggleSorting(column.id, true)}
-                    store={store}
-                    enableResizing={state.enableColumnResizing}
-                    pinClass={pinClass}
-                    draggable
-                    onDragStart={() => setDragColumnId(column.id)}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => {
-                      if (!dragColumnId || dragColumnId === column.id) return;
-                      const order = [...state.columnOrder];
-                      const fromIdx = order.indexOf(dragColumnId);
-                      const toIdx = order.indexOf(column.id);
-                      if (fromIdx === -1 || toIdx === -1) return;
-                      order.splice(fromIdx, 1);
-                      order.splice(toIdx, 0, dragColumnId);
-                      store.getState().setColumnOrder(order);
-                      setDragColumnId(null);
+                  <DataRowInner
+                    key={rowModel.id}
+                    rowModel={rowModel}
+                    columns={columns}
+                    columnSizing={state.columnSizing}
+                    rowSelection={state.rowSelection}
+                    enableRowSelection={!!enableRowSelection}
+                    editingCell={state.editingCell}
+                    onToggleSelection={(id) => handleToggleSelection(id)}
+                    onStartEdit={(rowId, columnId) =>
+                      store.getState().setEditingCell({ rowId, columnId })
+                    }
+                    onCommitEdit={handleCommitEdit}
+                    onCancelEdit={() => store.getState().setEditingCell(null)}
+                    onToggleGroup={(groupId) => store.getState().toggleGroupExpanded(groupId)}
+                    onToggleTreeRow={(rowId) => store.getState().toggleTreeRowExpanded(rowId)}
+                    pinOffsets={pinOffsets}
+                    leftPinnedLastId={leftPinnedLastId}
+                    rightPinnedFirstId={rightPinnedFirstId}
+                    rowHeight={rowHeight}
+                    onError={state.onError}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      transform: `translateY(${virtualRow.start}px)`,
                     }}
                   />
                 );
               })}
-            </tr>
-          </thead>
-          <tbody
-            style={{
-              height: `${rowVirtualizer.getTotalSize()}px`,
-              position: 'relative',
-            }}
-          >
-            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
-              const rowModel = processed.rows[virtualRow.index];
-              return (
-                <DataRowInner
-                  key={rowModel.id}
-                  rowModel={rowModel}
-                  columns={columns}
-                  columnSizing={state.columnSizing}
-                  rowSelection={state.rowSelection}
-                  enableRowSelection={!!enableRowSelection}
-                  editingCell={state.editingCell}
-                  onToggleSelection={(id) => handleToggleSelection(id)}
-                  onStartEdit={(rowId, columnId) =>
-                    store.getState().setEditingCell({ rowId, columnId })
-                  }
-                  onCommitEdit={handleCommitEdit}
-                  onCancelEdit={() => store.getState().setEditingCell(null)}
-                  onToggleGroup={(groupId) => store.getState().toggleGroupExpanded(groupId)}
-                  onToggleTreeRow={(rowId) => store.getState().toggleTreeRowExpanded(rowId)}
-                  pinOffsets={pinOffsets}
-                  leftPinnedLastId={leftPinnedLastId}
-                  rightPinnedFirstId={rightPinnedFirstId}
-                  rowHeight={rowHeight}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    transform: `translateY(${virtualRow.start}px)`,
-                  }}
-                />
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+            </tbody>
+          </table>
+        </div>
+      </GridErrorBoundary>
 
       {showPagination && (
         <GridPagination

@@ -110,17 +110,24 @@
   font-size: 12px;
 }
 
-.osdg-loading-overlay {
+.osdg-loading-overlay,
+.osdg-error-overlay {
   position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: color-mix(in srgb, var(--osdg-bg) 75%, transparent);
+  background: color-mix(in srgb, var(--osdg-bg) 82%, transparent);
   z-index: 20;
   font-size: 14px;
   color: var(--osdg-text-muted);
   gap: 8px;
+  padding: 16px;
+}
+
+.osdg-error-overlay {
+  flex-direction: column;
+  color: var(--osdg-text);
 }
 
 .osdg-loading-spinner {

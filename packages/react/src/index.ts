@@ -1,6 +1,7 @@
 export { DataGrid } from './components/DataGrid';
 export { GridToolbar } from './components/GridToolbar';
 export { GridPagination } from './components/GridPagination';
+export { GridErrorBoundary } from './components/GridErrorBoundary';
 export type { DataGridProps } from './components/DataGrid';
 export { useDataGrid } from './hooks/useDataGrid';
 export type { UseDataGridReturn } from './hooks/useDataGrid';

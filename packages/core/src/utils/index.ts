@@ -26,6 +26,19 @@ export function getCellValue<T>(row: T, column: ColumnDef<T>): unknown {
   return undefined;
 }
 
+export function safeGetCellValue<T>(
+  row: T,
+  column: ColumnDef<T>,
+  onError?: (error: unknown, context?: string) => void,
+): unknown {
+  try {
+    return getCellValue(row, column);
+  } catch (err) {
+    onError?.(err, `accessor:${column.id}`);
+    return undefined;
+  }
+}
+
 export function getColumnSize<T>(column: ColumnDef<T>, sizing: Record<string, number>): number {
   return sizing[column.id] ?? column.size ?? 150;
 }

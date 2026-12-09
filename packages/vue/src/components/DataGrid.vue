@@ -2,6 +2,7 @@
 import { computed, nextTick, ref } from 'vue';
 import {
   getCellValue,
+  safeGetCellValue,
   getColumnSize,
   coerceCellValue,
   isCellEditable,
@@ -52,6 +53,7 @@ const props = withDefaults(defineProps<DataGridProps<T>>(), {
 const emit = defineEmits<{
   cellEdit: [rowId: string, columnId: string, value: unknown];
   rowSelectionChange: [selection: Record<string, boolean>];
+  retry: [];
 }>();
 
 const scrollRef = ref<HTMLElement | null>(null);
@@ -78,6 +80,8 @@ const gridOptions = computed(() => ({
   manualSorting: props.manualSorting,
   manualFiltering: props.manualFiltering,
   pageCount: props.pageCount,
+  error: props.error,
+  onError: props.onError,
   density: props.density,
   initialState: props.initialState,
   grouping: props.grouping,
@@ -346,6 +350,12 @@ function reorderColumn(targetColumnId: string) {
         <div class="osdg-loading-spinner" />
         Loading...
       </div>
+      <div v-else-if="(error ?? state.error) != null" class="osdg-error-overlay" role="alert">
+        <slot name="error" :error="error ?? state.error">
+          <span>{{ (error ?? state.error) instanceof Error ? ((error ?? state.error) as Error).message : String(error ?? state.error) }}</span>
+          <button type="button" class="osdg-btn" @click="emit('retry')">Retry</button>
+        </slot>
+      </div>
       <table class="osdg-table">
         <thead class="osdg-header">
           <tr role="row">
@@ -472,7 +482,7 @@ function reorderColumn(targetColumnId: string) {
                   >
                     {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
                   </span>
-                  {{ getCellValue(processed.rows[vItem.index].original!, col) }}
+                  {{ safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError) }}
                 </template>
               </td>
             </template>

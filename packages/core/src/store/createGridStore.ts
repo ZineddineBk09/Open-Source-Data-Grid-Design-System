@@ -70,6 +70,8 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
     manualSorting: options.manualSorting ?? false,
     manualFiltering: options.manualFiltering ?? false,
     isLoading: false,
+    error: options.error ?? null,
+    onError: options.onError,
     pageCount: options.pageCount,
     editHistory: createEditHistory(),
   };
@@ -176,6 +178,12 @@ export function createGridStore<T>(options: GridOptions<T>) {
       }
       if ('pageCount' in nextOptions && nextOptions.pageCount !== current.pageCount) {
         patch.pageCount = nextOptions.pageCount;
+      }
+      if ('error' in nextOptions && nextOptions.error !== current.error) {
+        patch.error = nextOptions.error ?? null;
+      }
+      if ('onError' in nextOptions && nextOptions.onError !== current.onError) {
+        patch.onError = nextOptions.onError;
       }
       if (nextOptions.density !== undefined && nextOptions.density !== current.density) {
         patch.density = nextOptions.density;
@@ -341,6 +349,8 @@ export function createGridStore<T>(options: GridOptions<T>) {
     setDensity: (density) => set({ density }),
 
     setIsLoading: (isLoading) => set({ isLoading }),
+
+    setError: (error) => set({ error }),
 
     pushEditHistory: (action: EditAction) => {
       set({ editHistory: pushEdit(get().editHistory, action) });

@@ -27,6 +27,7 @@ function ServerSideGrid() {
 
     async function load() {
       store.getState().setIsLoading(true);
+      store.getState().setError(null);
       try {
         const s = store.getState();
         const res = await fetchServerData({
@@ -42,6 +43,8 @@ function ServerSideGrid() {
           setRowCount(res.rowCount);
           store.getState().setPageCount(res.pageCount);
         }
+      } catch (err) {
+        if (!cancelled) store.getState().setError(err);
       } finally {
         if (!cancelled) store.getState().setIsLoading(false);
       }
@@ -52,6 +55,7 @@ function ServerSideGrid() {
 
     return () => {
       cancelled = true;
+      clearTimeout(debounceRef.current);
     };
   }, [
     store,

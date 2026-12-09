@@ -60,6 +60,12 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
     if (prev.pageCount !== options.pageCount) {
       delta.pageCount = options.pageCount;
     }
+    if (prev.error !== options.error) {
+      delta.error = options.error;
+    }
+    if (prev.onError !== options.onError) {
+      delta.onError = options.onError;
+    }
     if (prev.density !== options.density && options.density !== undefined) {
       delta.density = options.density;
     }

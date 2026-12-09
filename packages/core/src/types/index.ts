@@ -91,6 +91,8 @@ export interface GridOptions<T> {
   enableGrouping?: boolean;
   enableGlobalFilter?: boolean;
   enableExport?: boolean;
+  error?: unknown;
+  onError?: (error: unknown, context?: string) => void;
   manualPagination?: boolean;
   manualSorting?: boolean;
   manualFiltering?: boolean;
@@ -132,6 +134,8 @@ export interface GridState<T> {
   manualSorting: boolean;
   manualFiltering: boolean;
   isLoading: boolean;
+  error: unknown | null;
+  onError?: (error: unknown, context?: string) => void;
   pageCount?: number;
   editHistory: { past: import('../history/editHistory').EditAction[]; future: import('../history/editHistory').EditAction[] };
 }
@@ -190,6 +194,7 @@ export interface GridStoreActions<T> {
   setFocusedCell: (cell: FocusedCell | null) => void;
   setDensity: (density: Density) => void;
   setIsLoading: (isLoading: boolean) => void;
+  setError: (error: unknown | null) => void;
   pushEditHistory: (action: import('../history/editHistory').EditAction) => void;
   undo: () => import('../history/editHistory').EditAction | null;
   redo: () => import('../history/editHistory').EditAction | null;
