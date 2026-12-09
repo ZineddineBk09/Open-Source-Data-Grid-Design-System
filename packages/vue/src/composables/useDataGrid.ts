@@ -19,9 +19,12 @@ function resolveOptions<T>(options: OptionsInput<T>): GridOptions<T> {
   return options as GridOptions<T>;
 }
 
-export function useDataGrid<T>(options: OptionsInput<T>) {
+export function useDataGrid<T>(
+  options: OptionsInput<T>,
+  externalStore?: GridStoreInstance<T>,
+) {
   const initial = resolveOptions(options);
-  const store = createGridStore(initial) as GridStoreInstance<T>;
+  const store = externalStore ?? (createGridStore(initial) as GridStoreInstance<T>);
   const state = ref(store.getState() as GridStore<T>);
 
   const unsubscribe = store.subscribe((newState) => {
@@ -31,11 +34,54 @@ export function useDataGrid<T>(options: OptionsInput<T>) {
   if (typeof options === 'object' && options !== null && 'value' in options) {
     watch(
       options as Ref<GridOptions<T>>,
-      (newOptions) => {
-        if (newOptions.data !== state.value.data) store.getState().setData(newOptions.data);
-        if (newOptions.columns !== state.value.columns) store.getState().setColumns(newOptions.columns);
+      (newOptions, oldOptions) => {
+        const delta: Partial<GridOptions<T>> = {};
+        if (newOptions.data !== oldOptions?.data) delta.data = newOptions.data;
+        if (newOptions.columns !== oldOptions?.columns) delta.columns = newOptions.columns;
+        if (newOptions.getRowId !== oldOptions?.getRowId) delta.getRowId = newOptions.getRowId;
+        if (newOptions.getSubRows !== oldOptions?.getSubRows) delta.getSubRows = newOptions.getSubRows;
+        if (newOptions.enableRowSelection !== oldOptions?.enableRowSelection) {
+          delta.enableRowSelection = newOptions.enableRowSelection;
+        }
+        if (newOptions.enableMultiRowSelection !== oldOptions?.enableMultiRowSelection) {
+          delta.enableMultiRowSelection = newOptions.enableMultiRowSelection;
+        }
+        if (newOptions.enableColumnResizing !== oldOptions?.enableColumnResizing) {
+          delta.enableColumnResizing = newOptions.enableColumnResizing;
+        }
+        if (newOptions.enableGrouping !== oldOptions?.enableGrouping) {
+          delta.enableGrouping = newOptions.enableGrouping;
+        }
+        if (newOptions.enableGlobalFilter !== oldOptions?.enableGlobalFilter) {
+          delta.enableGlobalFilter = newOptions.enableGlobalFilter;
+        }
+        if (newOptions.enableTreeData !== oldOptions?.enableTreeData) {
+          delta.enableTreeData = newOptions.enableTreeData;
+        }
+        if (newOptions.manualPagination !== oldOptions?.manualPagination) {
+          delta.manualPagination = newOptions.manualPagination;
+        }
+        if (newOptions.manualSorting !== oldOptions?.manualSorting) {
+          delta.manualSorting = newOptions.manualSorting;
+        }
+        if (newOptions.manualFiltering !== oldOptions?.manualFiltering) {
+          delta.manualFiltering = newOptions.manualFiltering;
+        }
+        if (newOptions.pageCount !== oldOptions?.pageCount) {
+          delta.pageCount = newOptions.pageCount;
+        }
+        if (newOptions.density !== oldOptions?.density && newOptions.density !== undefined) {
+          delta.density = newOptions.density;
+        }
+        if (newOptions.grouping !== oldOptions?.grouping && newOptions.grouping !== undefined) {
+          delta.grouping = newOptions.grouping;
+        }
+
+        if (Object.keys(delta).length > 0) {
+          store.getState().syncOptions(delta);
+        }
       },
-      { deep: true },
+      { deep: false },
     );
   }
 

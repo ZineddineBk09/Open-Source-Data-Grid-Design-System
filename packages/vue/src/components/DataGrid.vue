@@ -13,6 +13,7 @@ import {
   defaultDarkTheme,
   isEditableElement,
   type GridOptions,
+  type GridStoreInstance,
   type Density,
   type GridTheme,
   type RowModel,
@@ -30,6 +31,7 @@ export interface DataGridProps<T> extends GridOptions<T> {
   showColumnFilters?: boolean;
   showUndoRedo?: boolean;
   isLoading?: boolean;
+  store?: GridStoreInstance<T>;
 }
 
 const props = withDefaults(defineProps<DataGridProps<T>>(), {
@@ -70,12 +72,18 @@ const gridOptions = computed(() => ({
   enableGrouping: props.enableGrouping,
   enableGlobalFilter: props.enableGlobalFilter,
   manualPagination: props.manualPagination,
+  manualSorting: props.manualSorting,
+  manualFiltering: props.manualFiltering,
+  pageCount: props.pageCount,
   density: props.density,
   initialState: props.initialState,
   grouping: props.grouping,
 }));
 
-const { store, state, processed, orderedColumns, rowHeight } = useDataGrid(gridOptions);
+const { store, state, processed, orderedColumns, rowHeight } = useDataGrid(
+  gridOptions,
+  props.store,
+);
 const columns = computed(() => orderedColumns.value.all);
 
 const densityClass = computed(() => {

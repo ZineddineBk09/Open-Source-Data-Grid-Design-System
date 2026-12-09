@@ -191,4 +191,29 @@ describe('createGridStore', () => {
     store.getState().setColumnFilter('salary', 'lt', '90000');
     expect(processGridData(store.getState()).flatData).toHaveLength(2);
   });
+
+  it('syncOptions preserves columnOrder and columnPinning while syncing new props', () => {
+    const store = createGridStore({
+      data,
+      columns: [{ ...columns[0], pin: 'left' }, ...columns.slice(1)],
+      getRowId: (r) => r.id,
+      pageCount: 1,
+    });
+    store.getState().setColumnOrder(['status', 'salary', 'department', 'name']);
+    store.getState().pinColumn('salary', 'right');
+
+    const newColumns = [...columns, { id: 'extra', header: 'Extra' }];
+    store.getState().syncOptions({
+      columns: newColumns,
+      pageCount: 5,
+      manualSorting: true,
+      enableRowSelection: true,
+    });
+
+    expect(store.getState().columnOrder).toEqual(['status', 'salary', 'department', 'name', 'extra']);
+    expect(store.getState().columnPinning).toEqual({ left: ['name'], right: ['salary'] });
+    expect(store.getState().pageCount).toBe(5);
+    expect(store.getState().manualSorting).toBe(true);
+    expect(store.getState().enableRowSelection).toBe(true);
+  });
 });

@@ -157,6 +157,7 @@ export type KeyboardCommand =
   | 'pageDown';
 
 export interface GridStoreActions<T> {
+  syncOptions: (options: Partial<GridOptions<T>>) => void;
   setData: (data: T[]) => void;
   setColumns: (columns: ColumnDef<T>[]) => void;
   setSorting: (sorting: SortingState[]) => void;

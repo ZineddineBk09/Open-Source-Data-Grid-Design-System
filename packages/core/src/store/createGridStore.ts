@@ -74,20 +74,127 @@ function createInitialState<T>(options: GridOptions<T>): GridState<T> {
   };
 }
 
+function reconcileColumnOrder<T>(existingOrder: string[], columns: ColumnDef<T>[]): string[] {
+  const incomingIds = new Set(columns.map((c) => c.id));
+  const retained = existingOrder.filter((id) => incomingIds.has(id));
+  const retainedSet = new Set(retained);
+  const added = columns.filter((c) => !retainedSet.has(c.id)).map((c) => c.id);
+  return [...retained, ...added];
+}
+
+function reconcilePinning<T>(
+  existing: ColumnPinningState,
+  prevColumns: ColumnDef<T>[],
+  nextColumns: ColumnDef<T>[],
+): ColumnPinningState {
+  const prevIds = new Set(prevColumns.map((c) => c.id));
+  const nextIds = new Set(nextColumns.map((c) => c.id));
+  const left = existing.left.filter((id) => nextIds.has(id));
+  const right = existing.right.filter((id) => nextIds.has(id));
+  const pinnedSet = new Set([...left, ...right]);
+
+  for (const col of nextColumns) {
+    if (!prevIds.has(col.id) && !pinnedSet.has(col.id)) {
+      if (col.pin === 'left') left.push(col.id);
+      if (col.pin === 'right') right.push(col.id);
+    }
+  }
+  return { left, right };
+}
+
 export function createGridStore<T>(options: GridOptions<T>) {
   const initialState = createInitialState(options);
 
   return createStore<GridStore<T>>((set, get) => ({
     ...initialState,
 
+    syncOptions: (nextOptions) => {
+      const current = get();
+      const patch: Partial<GridState<T>> = {};
+
+      if (nextOptions.data !== undefined && nextOptions.data !== current.data) {
+        patch.data = nextOptions.data;
+      }
+
+      if (nextOptions.columns !== undefined && nextOptions.columns !== current.columns) {
+        patch.columns = nextOptions.columns;
+        patch.columnOrder = reconcileColumnOrder(current.columnOrder, nextOptions.columns);
+        patch.columnPinning = reconcilePinning(current.columnPinning, current.columns, nextOptions.columns);
+      }
+
+      if (nextOptions.getRowId !== undefined && nextOptions.getRowId !== current.getRowId) {
+        patch.getRowId = nextOptions.getRowId;
+      }
+      if (nextOptions.getSubRows !== current.getSubRows && 'getSubRows' in nextOptions) {
+        patch.getSubRows = nextOptions.getSubRows;
+      }
+      if (
+        nextOptions.enableRowSelection !== undefined &&
+        nextOptions.enableRowSelection !== current.enableRowSelection
+      ) {
+        patch.enableRowSelection = nextOptions.enableRowSelection;
+      }
+      if (
+        nextOptions.enableMultiRowSelection !== undefined &&
+        nextOptions.enableMultiRowSelection !== current.enableMultiRowSelection
+      ) {
+        patch.enableMultiRowSelection = nextOptions.enableMultiRowSelection;
+      }
+      if (
+        nextOptions.enableColumnResizing !== undefined &&
+        nextOptions.enableColumnResizing !== current.enableColumnResizing
+      ) {
+        patch.enableColumnResizing = nextOptions.enableColumnResizing;
+      }
+      if (nextOptions.enableGrouping !== undefined && nextOptions.enableGrouping !== current.enableGrouping) {
+        patch.enableGrouping = nextOptions.enableGrouping;
+      }
+      if (
+        nextOptions.enableGlobalFilter !== undefined &&
+        nextOptions.enableGlobalFilter !== current.enableGlobalFilter
+      ) {
+        patch.enableGlobalFilter = nextOptions.enableGlobalFilter;
+      }
+      if (nextOptions.enableTreeData !== undefined && nextOptions.enableTreeData !== current.enableTreeData) {
+        patch.enableTreeData = nextOptions.enableTreeData;
+      }
+      if (
+        nextOptions.manualPagination !== undefined &&
+        nextOptions.manualPagination !== current.manualPagination
+      ) {
+        patch.manualPagination = nextOptions.manualPagination;
+      }
+      if (nextOptions.manualSorting !== undefined && nextOptions.manualSorting !== current.manualSorting) {
+        patch.manualSorting = nextOptions.manualSorting;
+      }
+      if (nextOptions.manualFiltering !== undefined && nextOptions.manualFiltering !== current.manualFiltering) {
+        patch.manualFiltering = nextOptions.manualFiltering;
+      }
+      if ('pageCount' in nextOptions && nextOptions.pageCount !== current.pageCount) {
+        patch.pageCount = nextOptions.pageCount;
+      }
+      if (nextOptions.density !== undefined && nextOptions.density !== current.density) {
+        patch.density = nextOptions.density;
+      }
+      if (nextOptions.grouping !== undefined && nextOptions.grouping !== current.grouping) {
+        patch.grouping = nextOptions.grouping;
+      }
+
+      if (Object.keys(patch).length > 0) {
+        set(patch);
+      }
+    },
+
     setData: (data) => set({ data }),
 
-    setColumns: (columns) =>
+    setColumns: (columns) => {
+      const current = get();
       set({
         columns,
-        columnOrder: columns.map((c) => c.id),
-        columnPinning: buildInitialPinning(columns),
-      }),
+        columnOrder: reconcileColumnOrder(current.columnOrder, columns),
+        columnPinning: reconcilePinning(current.columnPinning, current.columns, columns),
+      });
+    },
 
     setSorting: (sorting) => set({ sorting, pagination: { ...get().pagination, pageIndex: 0 } }),
 

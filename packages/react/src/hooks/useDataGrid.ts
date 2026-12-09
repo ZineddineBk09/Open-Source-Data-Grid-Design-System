@@ -22,8 +22,51 @@ export function useDataGrid<T>(options: GridOptions<T>, externalStore?: GridStor
     optionsRef.current = options;
     const store = storeRef.current!;
 
-    if (prev.data !== options.data) store.getState().setData(options.data);
-    if (prev.columns !== options.columns) store.getState().setColumns(options.columns);
+    const delta: Partial<GridOptions<T>> = {};
+    if (prev.data !== options.data) delta.data = options.data;
+    if (prev.columns !== options.columns) delta.columns = options.columns;
+    if (prev.getRowId !== options.getRowId) delta.getRowId = options.getRowId;
+    if (prev.getSubRows !== options.getSubRows) delta.getSubRows = options.getSubRows;
+    if (prev.enableRowSelection !== options.enableRowSelection) {
+      delta.enableRowSelection = options.enableRowSelection;
+    }
+    if (prev.enableMultiRowSelection !== options.enableMultiRowSelection) {
+      delta.enableMultiRowSelection = options.enableMultiRowSelection;
+    }
+    if (prev.enableColumnResizing !== options.enableColumnResizing) {
+      delta.enableColumnResizing = options.enableColumnResizing;
+    }
+    if (prev.enableGrouping !== options.enableGrouping) {
+      delta.enableGrouping = options.enableGrouping;
+    }
+    if (prev.enableGlobalFilter !== options.enableGlobalFilter) {
+      delta.enableGlobalFilter = options.enableGlobalFilter;
+    }
+    if (prev.enableTreeData !== options.enableTreeData) {
+      delta.enableTreeData = options.enableTreeData;
+    }
+    if (prev.manualPagination !== options.manualPagination) {
+      delta.manualPagination = options.manualPagination;
+    }
+    if (prev.manualSorting !== options.manualSorting) {
+      delta.manualSorting = options.manualSorting;
+    }
+    if (prev.manualFiltering !== options.manualFiltering) {
+      delta.manualFiltering = options.manualFiltering;
+    }
+    if (prev.pageCount !== options.pageCount) {
+      delta.pageCount = options.pageCount;
+    }
+    if (prev.density !== options.density && options.density !== undefined) {
+      delta.density = options.density;
+    }
+    if (prev.grouping !== options.grouping && options.grouping !== undefined) {
+      delta.grouping = options.grouping;
+    }
+
+    if (Object.keys(delta).length > 0) {
+      store.getState().syncOptions(delta);
+    }
   }, [options]);
 
   const subscribe = useCallback(
