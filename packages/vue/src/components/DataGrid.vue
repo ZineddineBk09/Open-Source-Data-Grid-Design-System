@@ -593,7 +593,7 @@ function reorderColumn(targetColumnId: string) {
                 :aria-label="state.labels.selectAllRows"
                 :checked="
                   processed.rows.filter((r: RowModel<T>) => r.original != null).length > 0 &&
-                  processed.rows.filter((r: RowModel<T>) => r.original != null).every((r) => state.rowSelection[r.id])
+                    processed.rows.filter((r: RowModel<T>) => r.original != null).every((r) => state.rowSelection[r.id])
                 "
                 @change="handleToggleSelectAll()"
               />
@@ -752,120 +752,120 @@ function reorderColumn(targetColumnId: string) {
                   :style="{ width: '48px', minWidth: '48px', maxWidth: '48px', insetInlineStart: hasDetailSlot ? '36px' : '0px', '--osdg-pin-start': hasDetailSlot ? '36px' : '0px', textAlign: 'center' }"
                   role="gridcell"
                 >
-                <input
-                  type="checkbox"
-                  class="osdg-checkbox"
-                  :aria-label="`Select row ${processed.rows[vItem.index].id}`"
-                  :checked="!!state.rowSelection[processed.rows[vItem.index].id]"
-                  @click="shiftPressed = $event.shiftKey"
-                  @change="handleToggleSelection(processed.rows[vItem.index].id, shiftPressed); shiftPressed = false"
-                />
-              </td>
-              <td
-                v-for="(col, colIndex) in columns"
-                :key="col.id"
-                :id="`${gridId}-cell-${vItem.index}-${colIndex}`"
-                :class="[
-                  'osdg-cell',
-                  pinClass(col.id),
-                  state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] !== undefined ? 'osdg-cell--dirty' : '',
-                  state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? 'osdg-cell--invalid' : '',
-                  isCellInRange(vItem.index, colIndex, state.cellRange) ? 'osdg-cell--in-range' : '',
-                  state.focusedCell?.rowIndex === vItem.index && state.focusedCell?.columnIndex === colIndex ? 'osdg-cell--focused' : '',
-                ]"
-                :title="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`]"
-                :aria-invalid="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? true : undefined"
-                :aria-colindex="colIndex + 1"
-                :aria-selected="(state.focusedCell?.rowIndex === vItem.index && state.focusedCell?.columnIndex === colIndex) || undefined"
-                :style="{
-                  ...cellPinStyle(col.id, getColumnSize(col, state.columnSizing)),
-                  paddingInlineStart: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,
-                }"
-                role="gridcell"
-                @click="handleFocusCell(vItem.index, colIndex, $event.shiftKey)"
-                @dblclick="
-                  startEdit(
-                    processed.rows[vItem.index].id,
-                    col.id,
-                    getCellValue(processed.rows[vItem.index].original!, col),
-                    processed.rows[vItem.index].original,
-                    col,
-                  )
-                "
-              >
-                <template
-                  v-if="
-                    state.editingCell?.rowId === processed.rows[vItem.index].id &&
-                    state.editingCell?.columnId === col.id
+                  <input
+                    type="checkbox"
+                    class="osdg-checkbox"
+                    :aria-label="`Select row ${processed.rows[vItem.index].id}`"
+                    :checked="!!state.rowSelection[processed.rows[vItem.index].id]"
+                    @click="shiftPressed = $event.shiftKey"
+                    @change="handleToggleSelection(processed.rows[vItem.index].id, shiftPressed); shiftPressed = false"
+                  />
+                </td>
+                <td
+                  v-for="(col, colIndex) in columns"
+                  :id="`${gridId}-cell-${vItem.index}-${colIndex}`"
+                  :key="col.id"
+                  :class="[
+                    'osdg-cell',
+                    pinClass(col.id),
+                    state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] !== undefined ? 'osdg-cell--dirty' : '',
+                    state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? 'osdg-cell--invalid' : '',
+                    isCellInRange(vItem.index, colIndex, state.cellRange) ? 'osdg-cell--in-range' : '',
+                    state.focusedCell?.rowIndex === vItem.index && state.focusedCell?.columnIndex === colIndex ? 'osdg-cell--focused' : '',
+                  ]"
+                  :title="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`]"
+                  :aria-invalid="state.editErrors[`${processed.rows[vItem.index].id}::${col.id}`] ? true : undefined"
+                  :aria-colindex="colIndex + 1"
+                  :aria-selected="(state.focusedCell?.rowIndex === vItem.index && state.focusedCell?.columnIndex === colIndex) || undefined"
+                  :style="{
+                    ...cellPinStyle(col.id, getColumnSize(col, state.columnSizing)),
+                    paddingInlineStart: colIndex === 0 ? `${12 + processed.rows[vItem.index].depth * 20}px` : undefined,
+                  }"
+                  role="gridcell"
+                  @click="handleFocusCell(vItem.index, colIndex, $event.shiftKey)"
+                  @dblclick="
+                    startEdit(
+                      processed.rows[vItem.index].id,
+                      col.id,
+                      getCellValue(processed.rows[vItem.index].original!, col),
+                      processed.rows[vItem.index].original,
+                      col,
+                    )
                   "
                 >
-                  <slot
-                    v-if="$slots[`edit-${col.id}`]"
-                    :name="`edit-${col.id}`"
-                    :value="getCellValue(processed.rows[vItem.index].original!, col)"
-                    :row="processed.rows[vItem.index].original"
-                    :column-id="col.id"
-                    :on-commit="(v: unknown) => {
-                      const row = processed.rows[vItem.index].original!;
-                      const prev = getCellValue(row, col);
-                      store.getState().commitCellEdit(processed.rows[vItem.index].id, col.id, v, prev);
-                      emit('cellEdit', processed.rows[vItem.index].id, col.id, v);
-                    }"
-                    :on-cancel="cancelEdit"
-                  />
-                  <input
-                    v-else
-                    ref="editInputRef"
-                    v-model="editValue"
-                    class="osdg-input"
-                    style="width: 100%"
-                    @blur="commitEdit(processed.rows[vItem.index].id, col.id)"
-                    @keydown.enter="commitEdit(processed.rows[vItem.index].id, col.id)"
-                    @keydown.escape="cancelEdit()"
-                  />
-                </template>
-                <template v-else-if="$slots[`cell-${col.id}`]">
-                  <slot
-                    :name="`cell-${col.id}`"
-                    :value="getCellValue(processed.rows[vItem.index].original!, col)"
-                    :row="processed.rows[vItem.index].original"
-                    :column-id="col.id"
-                  />
-                </template>
-                <template v-else-if="col.cell">
-                  {{
-                    col.cell({
-                      row: processed.rows[vItem.index].original!,
-                      rowIndex: vItem.index,
-                      columnId: col.id,
-                      value: safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
-                      getValue: () => safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
-                    })
-                  }}
-                </template>
-                <template v-else>
-                  <span
-                    v-if="isTreeParent(processed.rows[vItem.index]) && colIndex === 0"
-                    style="margin-inline-end: 8px; cursor: pointer"
-                    @click.stop="store.getState().toggleTreeRowExpanded(processed.rows[vItem.index].id)"
+                  <template
+                    v-if="
+                      state.editingCell?.rowId === processed.rows[vItem.index].id &&
+                        state.editingCell?.columnId === col.id
+                    "
                   >
-                    {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
-                  </span>
-                  {{
-                    col.valueFormatter
-                      ? col.valueFormatter({
+                    <slot
+                      v-if="$slots[`edit-${col.id}`]"
+                      :name="`edit-${col.id}`"
+                      :value="getCellValue(processed.rows[vItem.index].original!, col)"
+                      :row="processed.rows[vItem.index].original"
+                      :column-id="col.id"
+                      :on-commit="(v: unknown) => {
+                        const row = processed.rows[vItem.index].original!;
+                        const prev = getCellValue(row, col);
+                        store.getState().commitCellEdit(processed.rows[vItem.index].id, col.id, v, prev);
+                        emit('cellEdit', processed.rows[vItem.index].id, col.id, v);
+                      }"
+                      :on-cancel="cancelEdit"
+                    />
+                    <input
+                      v-else
+                      ref="editInputRef"
+                      v-model="editValue"
+                      class="osdg-input"
+                      style="width: 100%"
+                      @blur="commitEdit(processed.rows[vItem.index].id, col.id)"
+                      @keydown.enter="commitEdit(processed.rows[vItem.index].id, col.id)"
+                      @keydown.escape="cancelEdit()"
+                    />
+                  </template>
+                  <template v-else-if="$slots[`cell-${col.id}`]">
+                    <slot
+                      :name="`cell-${col.id}`"
+                      :value="getCellValue(processed.rows[vItem.index].original!, col)"
+                      :row="processed.rows[vItem.index].original"
+                      :column-id="col.id"
+                    />
+                  </template>
+                  <template v-else-if="col.cell">
+                    {{
+                      col.cell({
+                        row: processed.rows[vItem.index].original!,
+                        rowIndex: vItem.index,
+                        columnId: col.id,
+                        value: safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
+                        getValue: () => safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
+                      })
+                    }}
+                  </template>
+                  <template v-else>
+                    <span
+                      v-if="isTreeParent(processed.rows[vItem.index]) && colIndex === 0"
+                      style="margin-inline-end: 8px; cursor: pointer"
+                      @click.stop="store.getState().toggleTreeRowExpanded(processed.rows[vItem.index].id)"
+                    >
+                      {{ processed.rows[vItem.index].isExpanded !== false ? '▼' : '▶' }}
+                    </span>
+                    {{
+                      col.valueFormatter
+                        ? col.valueFormatter({
                           row: processed.rows[vItem.index].original!,
                           rowIndex: vItem.index,
                           columnId: col.id,
                           value: state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] ?? safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
                           getValue: () => state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] ?? safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError),
                         })
-                      : (state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] ?? safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError))
-                  }}
-                </template>
-              </td>
-            </template>
-          </tr>
+                        : (state.pendingEdits[processed.rows[vItem.index].id]?.[col.id] ?? safeGetCellValue(processed.rows[vItem.index].original!, col, state.onError))
+                    }}
+                  </template>
+                </td>
+              </template>
+            </tr>
             <tr
               v-if="hasDetailSlot && state.expandedDetailRows[processed.rows[vItem.index].id] && processed.rows[vItem.index].original"
               class="osdg-detail-row"
