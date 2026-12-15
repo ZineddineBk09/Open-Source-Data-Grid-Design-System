@@ -147,4 +147,51 @@ describe('DataGrid', () => {
     await expandBtn.trigger('click');
     expect(wrapper.text()).toContain(`Detail for ${data[0].email}`);
   });
+
+  it('supports batchEditMode, summary footer aggregations, dir="rtl", custom labels, and onAuditEvent in Vue', async () => {
+    const data = generateEmployees(3);
+    const onAuditEvent = vi.fn();
+    const aggCols = employeeColumns.slice(0, 6).map((c) =>
+      c.id === 'salary'
+        ? { ...c, dataType: 'number' as const, aggregate: 'sum' as const, aggregateLabel: 'Total' }
+        : c,
+    );
+
+    const wrapper = mount(TypedDataGrid, {
+      props: {
+        data,
+        columns: aggCols,
+        getRowId: (row: Employee) => row.id,
+        batchEditMode: true,
+        showSummaryFooter: true,
+        dir: 'rtl',
+        labels: { exportCsv: 'Exporter CSV', save: 'Enregistrer' },
+        auditActorId: 'vue-auditor',
+        onAuditEvent,
+        height: 400,
+      },
+    });
+
+    const grid = wrapper.find('[role="grid"]');
+    expect(grid.attributes('dir')).toBe('rtl');
+    expect(wrapper.find('tfoot.osdg-footer').text()).toContain('Total:');
+
+    const firstCell = wrapper.find('tbody tr td.osdg-cell');
+    await firstCell.trigger('dblclick');
+    const editor = wrapper.find('tbody tr td input.osdg-input');
+    await editor.setValue('Vue Edited');
+    await editor.trigger('keydown.enter');
+
+    expect(wrapper.find('td.osdg-cell--dirty').exists()).toBe(true);
+    const saveBtn = wrapper.findAll('button').find((b) => b.text().includes('Enregistrer (1)'))!;
+    expect(saveBtn).toBeDefined();
+    await saveBtn.trigger('click');
+    expect(wrapper.emitted('batchCommit')).toHaveLength(1);
+    expect(onAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'batchCommit',
+        actorId: 'vue-auditor',
+      }),
+    );
+  });
 });

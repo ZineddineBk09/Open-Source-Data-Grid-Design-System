@@ -50,4 +50,30 @@ test.describe('OSDG Demo Grid', () => {
     const firstRowText = await page.locator('.osdg-row').first().innerText();
     expect(firstRowText).toContain('Engineering');
   });
+
+  test('renders summary footer, toggles grouping, batch editing, RTL, and row details', async ({ page }) => {
+    await expect(page.locator('tfoot.osdg-footer')).toContainText('Count:');
+    await expect(page.locator('tfoot.osdg-footer')).toContainText('Avg:');
+
+    await page.getByRole('button', { name: 'Group by Department' }).click();
+    await expect(page.locator('tr.osdg-row--group').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Group by Department' }).click();
+
+    await page.getByRole('button', { name: /Batch edit:/i }).click();
+    const cell = page.locator('.osdg-row .osdg-cell').nth(1);
+    await cell.dblclick();
+    const editor = page.locator('.osdg-cell .osdg-input').first();
+    await editor.fill('Batch Edited Name');
+    await editor.press('Enter');
+    await expect(page.locator('.osdg-cell--dirty').first()).toBeVisible();
+    await page.getByRole('button', { name: /Save \(1\)/i }).click();
+    await expect(page.getByText('Batch Edited Name')).toBeVisible();
+
+    await page.getByRole('button', { name: /RTL \(/i }).click();
+    await expect(page.getByRole('grid')).toHaveAttribute('dir', 'rtl');
+
+    await page.getByRole('button', { name: 'Row details' }).click();
+    await page.getByRole('button', { name: 'Expand details' }).first().click();
+    await expect(page.locator('tr.osdg-detail-row').first()).toContainText('Email:');
+  });
 });
