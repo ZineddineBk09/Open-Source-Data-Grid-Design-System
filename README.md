@@ -42,21 +42,18 @@ Publishing a shared design system demonstrates a commitment to **UI consistency*
 
 | Feature | Description |
 |---------|-------------|
-| Virtual scrolling | Render 100k+ rows smoothly via `@tanstack/virtual` |
-| Column filters | Per-column operator dropdowns (contains, equals, gt/lt) |
-| Sorting | Multi-column sort with stable comparators |
-| Filtering | Per-column operators + global search |
-| Grouping | Expandable group rows with nested hierarchy |
-| Tree data | Expandable nested rows (`getSubRows`) |
-| Column pinning | Sticky left/right columns with edge shadows |
-| Column resize/reorder | Drag handles and header drag-and-drop |
-| Row selection | Single/multi select, shift-click range |
-| Inline editing | Double-click or Enter; undo/redo (Ctrl+Z) |
-| Server-side mode | Manual pagination/sort/filter + loading overlay |
-| CSV export | Export selected or all filtered rows |
-| Theming API | Pass a `theme` object or CSS variables |
-| Keyboard nav | Arrow keys, Space, Enter, Escape |
-| Accessibility | ARIA grid roles, sort/selection indicators |
+| Virtual scrolling | Render 100k+ rows smoothly with scaled scroll metrics beyond browser height limits |
+| Typed column filters | Per-column operators (`contains`, `equals`, `gt`/`lt`, `gte`/`lte`, `in`) with typed number/date/enum inputs |
+| Sorting & grouping | Multi-column Shift-click sort, hierarchical grouping, and rollup aggregations (`sum`/`avg`/`min`/`max`/`count`) |
+| Tree data | Recursive tree filtering/sorting with expandable nested rows (`getSubRows`) |
+| Column controls | Pin left/right, visibility chooser, header action menu, drag/keyboard reorder, and `GridViewState` presets |
+| Row selection | Single/multi select, Shift-click range selection, and sticky selection column |
+| Inline & batch editing | Double-click or Enter editing with validation, dirty-cell state, Save/Discard batch commits, and undo/redo |
+| Clipboard & detail panels | TSV copy/paste (`Ctrl/Cmd+C` & `Ctrl/Cmd+V`), Shift-arrow cell range selection, and expandable detail panels |
+| Server-side mode | Manual pagination/sort/filter, error overlay with retry, and `onExport` hook |
+| CSV & JSON export | Sanitized formula-safe CSV export (configurable delimiter) and `exportToJson` |
+| i18n, RTL & theming | `labels` dictionary, RTL logical CSS properties (`dir="rtl"`), and `theme` CSS variables |
+| Accessibility & auditability | `aria-activedescendant`, ARIA row/col indices, pointer resize, and `onAuditEvent` hooks |
 | Figma Code Connect | `DataGrid.figma.tsx` template for design parity |
 
 ## Architecture
@@ -168,9 +165,10 @@ Run `pnpm bundle-size` after building. Approximate gzipped sizes (vs alternative
 
 | Package | Gzip (KB) |
 |---------|-----------|
-| `@zineddinebk/grid-core` | 5.8 |
-| `@zineddinebk/grid-react` | 6.9 |
-| `@zineddinebk/grid-vue` | 5.5 |
+| `@zineddinebk/grid-core` | 13.00 |
+| `@zineddinebk/grid-react` | 12.34 |
+| `@zineddinebk/grid-vue` | 10.87 |
+| `@zineddinebk/grid-tailwind-preset` | 1.75 |
 | `@tanstack/react-table` (headless only) | ~14 |
 | AG Grid Community (minimal) | ~180+ |
 
